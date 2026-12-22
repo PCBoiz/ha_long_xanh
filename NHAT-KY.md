@@ -46,9 +46,11 @@ một lần.
   gồm cả lúc bản mới hỏng. Docker thật trên máy chủ thì CHƯA thử được từ đây.
 - Neon ngủ dậy chậm hơn một lần thử lại: đo thấy `/api/suc-khoe` trả 503 hai lần
   liền rồi mới 200. Giờ thử lại tối đa ba lần (1,2 → 2 → 3 giây).
-- GitHub Actions **chưa chạy thành công lần nào**: "account is locked due to a
-  billing issue". Nên không dựa vào nó làm cửa chặn; chạy `npm run kiem` trước
-  khi gộp.
+- GitHub Actions trước giờ **chưa chạy thành công lần nào**: "account is locked
+  due to a billing issue". 22/12 nó chạy lại được, và lộ ngay hai lỗi bị che bấy
+  lâu: bộ quét bí mật nhầm số khách giả `090000000x` là số thật, và `typecheck`
+  trên máy sạch thiếu kiểu do Next sinh (`PageProps`). Đã sửa cả hai, cái sau
+  bằng `next typegen` chạy trước `tsc`.
 - Kho GitHub đang **công khai**, trong khi tài liệu bảo phải Private.
 
 **Đo lại:** 24 phép kiểm, 23 đạt; `kiem-ai-search` không chạy được vì máy làm
