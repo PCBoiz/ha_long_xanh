@@ -296,8 +296,21 @@ fi
 # `caddy reload` nạp lại KHÔNG ngắt kết nối đang mở (khác `restart`). Cú pháp đã
 # được kiểm ở bước 2, nên nạp lại không thể làm Caddy chết vì lỗi cú pháp. Có
 # `|| vang` để bước này KHÔNG BAO GIỜ làm hỏng cả lần deploy.
-xanh "→ Bắt Caddy đọc lại Caddyfile…"
-docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   || vang "⚠ Caddy không nạp lại được cấu hình — trang vẫn chạy bản cấu hình cũ. Thử tay: docker compose restart caddy"
+#
+# ⚠️ NHƯNG `reload` MỘT MÌNH KHÔNG ĐỦ (đo 22/12/2026: deploy xong, reload không báo
+# lỗi, mà HSTS vẫn không có). Docker gắn Caddyfile theo CHÍNH TỆP ĐÓ, không theo
+# tên. `git pull` không sửa tệp cũ mà thay bằng tệp mới cùng tên, nên hộp chứa
+# vẫn cầm tệp cũ, và reload là nạp lại đúng cấu hình cũ. Chỉ dựng lại hộp chứa
+# mới gắn được tệp mới.
+#
+# Dựng lại làm trang ngắt vài giây, nên chỉ làm khi nội dung hai bên thật sự khác.
+if docker compose exec -T caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - Caddyfile; then
+  xanh "→ Bắt Caddy đọc lại Caddyfile…"
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   || vang "⚠ Caddy không nạp lại được cấu hình — trang vẫn chạy bản cấu hình cũ. Thử tay: docker compose restart caddy"
+else
+  xanh "→ Caddyfile đã đổi, dựng lại hộp chứa Caddy (trang ngắt vài giây)…"
+  docker compose up -d --no-deps --force-recreate caddy   || vang "⚠ Không dựng lại được Caddy. Xem: docker compose logs --tail=50 caddy"
+fi
 
 # ───────────────────────── 5. Kiểm tra trang còn sống ───────────────────────
 # KHÔNG kết thúc bằng "xong" khi chưa thật sự kiểm. Báo thành công rồi để trang
@@ -385,8 +398,14 @@ fetch(u, {
 # Cả ba đều cho ra cùng một kết quả với khách: trang không mở được. Và cả ba
 # đều để script cũ kết thúc bằng dấu ✓ xanh.
 kiem_tu_ben_ngoai() {
-  local ma
-  ma="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "https://${TEN_MIEN}/" 2>/dev/null || echo "000")"
+  local ma lan
+  # Caddy vừa được dựng lại thì cần vài giây mới nhận kết nối. Gọi một lần rồi
+  # kết luận là quay về bản cũ oan, nên "không kết nối được" thì thử thêm.
+  for lan in 1 2 3 4 5 6; do
+    ma="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "https://${TEN_MIEN}/" 2>/dev/null)" || ma="000"
+    [[ "$ma" != "000" ]] && break
+    [[ "$lan" == 6 ]] || sleep 5
+  done
 
   if [[ "$ma" == "200" ]]; then
     xanh "✓ Mở được từ internet: https://${TEN_MIEN} (HTTP 200, chứng chỉ hợp lệ)"
