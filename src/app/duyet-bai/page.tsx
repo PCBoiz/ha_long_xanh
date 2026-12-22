@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Khung } from "@/components/ui/khung";
 import { BangDuyet } from "@/components/site/bang-duyet";
+import { TEN_COOKIE_DUYET, phienHopLe } from "@/lib/phien-duyet";
 
 /**
  * Màn hình duyệt bài.
@@ -21,6 +23,10 @@ import { BangDuyet } from "@/components/site/bang-duyet";
  * `lib/duyet-bai.ts`. HTML đầu tiên không mang theo một chữ nào của bài chưa
  * duyệt.
  *
+ * Từ 22/12/2026 trang có biết "người này còn phiên không" (một giá trị đúng/sai)
+ * để khỏi hỏi khoá lại. Nó VẪN không đọc bài nào: hàng chờ vẫn về qua
+ * `layHangCho`, và chính hàm đó tự kiểm phiên lần nữa.
+ *
  * `noindex, nofollow` vẫn giữ, và trang vẫn không nằm trong sitemap hay bất kỳ
  * liên kết nội bộ nào. Đó là lớp che, không phải lớp khoá; lớp khoá là token.
  * ═══════════════════════════════════════════════════════════════════════════
@@ -30,29 +36,32 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function TrangDuyetBai() {
+export default async function TrangDuyetBai() {
+  const daVao = phienHopLe(
+    process.env.INGEST_TOKEN,
+    (await cookies()).get(TEN_COOKIE_DUYET)?.value,
+  );
+
   return (
     <section className="pb-nhip pt-32 md:pt-40">
       <Khung>
         <div className="max-w-3xl">
           <h1 className="font-display text-h1 font-normal text-balance">
-            Hàng chờ duyệt
+            Bài chờ duyệt
           </h1>
           <p className="mt-5 text-body leading-relaxed text-paper-dim">
-            Bài do Antigravity viết và đẩy sang nằm ở đây cho tới khi được
-            duyệt. Chưa duyệt thì bài{" "}
-            <strong className="text-paper">không hiện trên trang</strong> và
-            không vào sitemap.
+            Bài mới nằm ở đây cho tới khi bạn duyệt. Chưa duyệt thì{" "}
+            <strong className="text-paper">khách chưa nhìn thấy</strong>.
           </p>
           <p className="mt-4 max-w-[68ch] text-small leading-relaxed text-paper-dim">
-            Đọc kỹ phần có con số trước khi duyệt: giá, phần trăm chiết khấu,
-            mốc bàn giao, khoảng cách. Đó là những chỗ một mô hình ngôn ngữ viết
-            trôi chảy nhất mà lại không biết mình đang đoán.
+            Bài do máy viết, nên hãy đọc kỹ chỗ có con số: giá, phần trăm chiết
+            khấu, mốc bàn giao, khoảng cách. Những chỗ đó được đánh dấu sẵn ở
+            từng bài.
           </p>
         </div>
 
         <div className="mt-12">
-          <BangDuyet />
+          <BangDuyet daVao={daVao} />
         </div>
       </Khung>
     </section>

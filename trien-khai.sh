@@ -4,6 +4,10 @@
 #
 #     ./trien-khai.sh
 #
+# CHỈ CẦN CHẠY TAY MỘT LẦN. Lần chạy thành công đầu tiên tự đặt lịch cho
+# `tu-cap-nhat.sh`: từ đó bản mới trên nhánh `main` tự lên trang, bản hỏng tự
+# quay về bản trước. Tắt bằng TU_CAP_NHAT=0 trong .env.
+#
 # Script này cố ý DỪNG LẠI khi gặp bất thường thay vì cố chạy tiếp. Với một
 # trang bán hàng, dừng ở bản cũ đang chạy tốt luôn tốt hơn là lên một bản hỏng.
 
@@ -14,6 +18,14 @@ set -euo pipefail
 
 THU_MUC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$THU_MUC"
+
+# CHỈ MỘT LẦN TRIỂN KHAI MỘT LÚC. Từ khi có `tu-cap-nhat.sh`, người và lịch có
+# thể cùng gọi script này; hai lần dựng chồng nhau trên máy 4GB là hết RAM.
+exec 9>"$THU_MUC/.khoa-trien-khai"
+if ! flock -n 9; then
+  echo "Đang có một lần triển khai khác chạy. Đợi nó xong rồi chạy lại." >&2
+  exit 75
+fi
 
 xanh() { printf '\033[0;32m%s\033[0m\n' "$1"; }
 vang() { printf '\033[0;33m%s\033[0m\n' "$1"; }
@@ -55,7 +67,9 @@ ham_nong_anh() {
               "https://${TEN_MIEN}${anh}" || true
           done
     done
-  ) >/dev/null 2>&1 &
+  # `9>&-`: nhả khoá triển khai, nếu không bước chạy nền này giữ khoá thêm vài
+  # phút sau khi script đã xong.
+  ) >/dev/null 2>&1 9>&- &
 }
 
 # Kiểm robots.txt CÓ ĐÚNG như .env nói không.
@@ -83,6 +97,48 @@ kiem_lap_chi_muc() {
     fi
   else
     xanh "✓ robots.txt đang chặn (đúng với NEXT_PUBLIC_CHO_LAP_CHI_MUC=0)."
+  fi
+}
+
+# Quay về bản đang chạy tốt trước đó.
+#
+# Bản cũ của script chỉ in ra câu "ảnh cũ vẫn còn để lùi" rồi thoát. Đủ khi có
+# người ngồi trước màn hình; không đủ khi bản mới tự lên lúc không ai xem.
+quay_lai_ban_truoc() {
+  if ! docker image inspect halongxanh-web:truoc >/dev/null 2>&1; then
+    do_ "  Không có bản trước để quay về (đây là lần triển khai đầu)."
+    return 1
+  fi
+  vang "→ Quay về bản đang chạy tốt trước đó…"
+  docker tag halongxanh-web:truoc halongxanh-web:hien-tai
+  if [[ -f .ban-dang-chay ]]; then
+    PHIEN_BAN="$(cut -c1-7 .ban-dang-chay)"; export PHIEN_BAN
+  fi
+  docker compose up -d --no-build
+  vang "✓ Đã bật lại bản trước. Bản mới CHƯA lên trang."
+}
+
+# Đặt (hoặc gỡ) lịch tự chạy. Chỉ đụng đúng hai dòng của trang này trong
+# crontab, mọi dòng khác giữ nguyên. Hỏng ở đây không được làm hỏng triển khai.
+dat_lich_tu_dong() {
+  if ! command -v crontab >/dev/null 2>&1; then
+    vang "⚠ Máy chủ không có crontab — chưa bật được tự cập nhật. Cài: apt-get install -y cron"
+    return 0
+  fi
+  local con_lai moi
+  con_lai="$(crontab -l 2>/dev/null | grep -vF -e "$THU_MUC/tu-cap-nhat.sh" -e "$THU_MUC/canh-trang.sh" || true)"
+  moi="*/5 * * * * $THU_MUC/canh-trang.sh"
+  if [[ "${TU_CAP_NHAT:-1}" != "0" ]]; then
+    moi="$moi"$'\n'"*/10 * * * * $THU_MUC/tu-cap-nhat.sh"
+  fi
+  if printf '%s\n' "${con_lai:+$con_lai$'\n'}$moi" | crontab -; then
+    if [[ "${TU_CAP_NHAT:-1}" != "0" ]]; then
+      xanh "✓ Tự cập nhật: BẬT — từ giờ bản mới tự lên trang, không cần chạy lệnh này nữa."
+    else
+      vang "✓ Tự cập nhật: TẮT (TU_CAP_NHAT=0). Bản mới chỉ lên khi chạy lệnh này."
+    fi
+  else
+    vang "⚠ Không đặt được lịch tự cập nhật. Trang vẫn chạy bình thường."
   fi
 }
 
@@ -206,11 +262,26 @@ else
     node scripts/kiem-use-server.mjs
 fi
 
+# Ghi lại ảnh ĐANG CHẠY trước khi dựng, để có chỗ quay về. Lấy từ chính hộp chứa
+# đang sống chứ không lấy theo tên ảnh: tên có thể đã trỏ sang bản dựng dở.
+hop_cu="$(docker compose ps -q web 2>/dev/null | head -1 || true)"
+if [[ -n "$hop_cu" ]]; then
+  docker tag "$(docker inspect -f '{{.Image}}' "$hop_cu")" halongxanh-web:truoc \
+    || vang "⚠ Không giữ được bản đang chạy — nếu bản mới hỏng sẽ không tự quay về được."
+fi
+
+ma_ban="$(git rev-parse HEAD 2>/dev/null || true)"
+export PHIEN_BAN="${ma_ban:0:7}"
+
 xanh "→ Dựng ảnh mới (vài phút)…"
 docker compose build
 
 xanh "→ Chuyển sang bản mới…"
-docker compose up -d
+if ! docker compose up -d; then
+  do_ "✗ Không bật được bản mới."
+  quay_lai_ban_truoc || true
+  exit 1
+fi
 
 # ───────────────────── 4b. Bắt Caddy đọc lại Caddyfile ──────────────────────
 # `docker compose up -d` KHÔNG khởi động lại Caddy khi chỉ tệp Caddyfile (mount
@@ -354,17 +425,23 @@ for lan in $(seq 1 30); do
       kiem_lap_chi_muc
       ham_nong_anh
       docker image prune -f >/dev/null 2>&1 || true
+      # Đánh dấu bản này đã chạy tốt — `tu-cap-nhat.sh` so với dấu này.
+      [[ -n "$ma_ban" ]] && printf '%s\n' "$ma_ban" > .ban-dang-chay
+      rm -f .ban-loi
+      dat_lich_tu_dong
       exit 0
     fi
 
     do_ ""
-    do_ "  Bản mới ĐANG chạy nhưng khách CHƯA vào được. Ảnh cũ vẫn còn để lùi:"
-    do_ "    docker images | grep halongxanh"
+    do_ "  Khách CHƯA vào được bản mới."
+    quay_lai_ban_truoc || true
     exit 1
   fi
   sleep 2
 done
 
-do_ "✗ Trang không trả lời sau 60 giây."
-do_ "  Xem nhật ký:  docker compose logs --tail=80 web"
+do_ "✗ Trang không trả lời sau 60 giây. Nhật ký của bản mới:"
+# In nhật ký TRƯỚC khi quay về: hộp chứa mới bị thay là nhật ký của nó mất theo.
+docker compose logs --tail=80 web >&2 || true
+quay_lai_ban_truoc || true
 exit 1

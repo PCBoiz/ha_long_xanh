@@ -54,6 +54,10 @@ export const ketQuaHangChoBanDau: KetQuaHangCho = { trangThai: "cho" };
 export interface KetQuaDuyet {
   trangThai: "cho" | "xong" | "loi";
   thongBao?: string;
+  /** Bài vừa xử lý xong — màn duyệt bỏ nó khỏi danh sách đang hiện. */
+  slug?: string;
+  /** Địa chỉ bài, chỉ có khi bài mở được ngay hôm nay. */
+  xemTai?: string;
 }
 
 export const ketQuaDuyetBanDau: KetQuaDuyet = { trangThai: "cho" };

@@ -199,7 +199,8 @@ export default function TrangChu() {
               </h2>
               <ClipReveal delay={120}>
                 <p className="mt-6 max-w-md text-body text-paper-dim">
-                  {duAn.moTaNgan}
+                  {duAn.ten} là {duAn.moTaNgan.charAt(0).toLowerCase()}
+                  {duAn.moTaNgan.slice(1)}
                 </p>
                 <Link
                   href="/du-an"

@@ -62,6 +62,9 @@ const BO_QUA = [
   // mà `b` và `0` đều là ký tự chữ nên không có ranh giới từ ở đó), và bộ quét
   // báo đỏ về chính danh sách miễn trừ của mình.
   /0900000000/,
+  // Dãy khách giả `…01` tới `…09` trong `kiem-day-khach-ton.mjs`: bài thử đó cần
+  // nhiều khách KHÁC NHAU nên một số không đủ. Chỉ miễn đúng chữ số cuối.
+  /090000000[1-9]/,
 ];
 
 /**

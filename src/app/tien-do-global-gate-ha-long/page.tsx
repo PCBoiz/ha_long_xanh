@@ -97,7 +97,7 @@ export default function TrangTienDo() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Công trường *đang tới đâu*" />
+                <SplitReveal text="Tiến độ Vinhomes Global Gate Hạ Long *tới đâu rồi*" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">

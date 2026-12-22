@@ -99,7 +99,7 @@ export default function TrangGia() {
           <div className="grid gap-x-12 gap-y-6 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Giá *bao nhiêu*" />
+                <SplitReveal text="Giá Vinhomes Global Gate Hạ Long *bao nhiêu*" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">

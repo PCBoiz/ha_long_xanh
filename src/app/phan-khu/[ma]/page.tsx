@@ -66,6 +66,7 @@ export default async function TrangPhanKhu({
           </p>
           <h1 className="mt-4 max-w-4xl font-display text-display font-normal">
             <SplitReveal text={khu.ten} stagger={90} />
+            <span className="mt-3 block text-h3 text-paper/75">{duAn.ten}</span>
           </h1>
         </div>
       </section>

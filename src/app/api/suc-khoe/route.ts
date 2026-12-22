@@ -35,6 +35,14 @@ import { demMotLuotTuHeader } from "@/lib/gioi-han-tan-suat";
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+/**
+ * Mã bản đang chạy (7 ký tự đầu của commit), do `trien-khai.sh` điền. Công khai
+ * được: nó không nói gì về cấu trúc bên trong, mà trả lời đúng câu hỏi tốn thời
+ * gian nhất từ trước tới nay — "bản sửa đã lên trang thật chưa". Tháng 9/2026 có
+ * ba đợt sửa nằm chờ mà ai cũng tưởng đã lên.
+ */
+const PHIEN_BAN = process.env.PHIEN_BAN || null;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -83,6 +91,7 @@ export async function GET(): Promise<Response> {
     return Response.json(
       {
         trangThai: "hong",
+        phienBan: PHIEN_BAN,
         ...(duocXemChiTiet
           ? { nguyenNhan: "Chưa cấu hình DATABASE_URL, hoặc nó vẫn là chuỗi mẫu." }
           : {}),
@@ -117,6 +126,7 @@ export async function GET(): Promise<Response> {
     return Response.json({
       trangThai: "ok",
       csdl: "ok",
+      phienBan: PHIEN_BAN,
       mili: Date.now() - batDau,
     });
   } catch (loi) {
@@ -134,6 +144,7 @@ export async function GET(): Promise<Response> {
       {
         trangThai: "hong",
         csdl: "loi",
+        phienBan: PHIEN_BAN,
         mili: Date.now() - batDau,
         ...(duocXemChiTiet
           ? {

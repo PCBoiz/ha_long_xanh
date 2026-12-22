@@ -129,7 +129,7 @@ export default function TrangTienIch() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Cái gì *lớn* tới mức nào" />
+                <SplitReveal text="Tiện ích Vinhomes Global Gate Hạ Long *có những gì*" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">

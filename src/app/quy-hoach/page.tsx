@@ -30,7 +30,7 @@ export default function TrangQuyHoach() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Chín vịnh và đảo, *một* đô thị" />
+                <SplitReveal text="Quy hoạch Vinhomes Global Gate Hạ Long: *chín* vịnh và đảo" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">

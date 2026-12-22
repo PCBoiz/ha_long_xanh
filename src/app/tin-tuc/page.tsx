@@ -50,13 +50,13 @@ export default function TrangTinTuc() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Tiến độ và *chính sách* mới nhất" />
+                <SplitReveal text="Tin tức Vinhomes Global Gate Hạ Long" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">
               <ClipReveal delay={120}>
                 <p className="text-body text-paper-dim">
-                  Cập nhật tiến độ thi công, chính sách bán hàng và sự kiện tại
+                  Tiến độ thi công, chính sách bán hàng và sự kiện mới nhất tại
                   dự án.
                 </p>
               </ClipReveal>

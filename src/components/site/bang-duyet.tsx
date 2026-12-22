@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { duyetBai, layHangCho } from "@/lib/duyet-bai";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { duyetBai, layHangCho, thoatDuyetBai } from "@/lib/duyet-bai";
 import {
   ketQuaDuyetBanDau,
   ketQuaHangChoBanDau,
@@ -18,18 +18,19 @@ import { lamSachHtml } from "@/lib/lam-sach-html";
  * chủ đọc hàng chờ rồi truyền xuống — nghĩa là toàn văn bài chưa duyệt nằm sẵn
  * trong HTML của bất kỳ ai mở địa chỉ đó. Xem ghi chú ở `app/duyet-bai/page.tsx`.
  *
- * KHOÁ NHẬP MỘT LẦN, DÙNG CHO CẢ PHIÊN — VÀ KHÔNG LƯU LẠI.
+ * KHOÁ NHẬP MỘT LẦN, MÁY NÀY NHỚ 30 NGÀY.
  *
- * KHÔNG cất khoá vào `localStorage`. Cám dỗ rất lớn vì tiện hơn hẳn, nhưng đây
- * là khoá cho phép đăng bài lên một trang thương mại, và `localStorage` thì mọi
- * đoạn mã chạy trên cùng tên miền đều đọc được. Đổi lấy vài giây gõ lại mỗi
- * phiên là đổi đúng chiều.
+ * Nhớ bằng cookie `httpOnly` mang chữ ký, KHÔNG mang khoá — xem
+ * `lib/phien-duyet.ts`. Vẫn KHÔNG cất khoá vào `localStorage`: thứ đó mọi đoạn
+ * mã chạy trên cùng tên miền đều đọc được.
  *
  * `type="password"` để khoá không hiện ra khi chủ trang chia sẻ màn hình.
  * ═══════════════════════════════════════════════════════════════════════════
  */
-export function BangDuyet() {
+export function BangDuyet({ daVao }: { daVao: boolean }) {
   const [khoa, datKhoa] = useState("");
+  /** Bài đang hỏi lại "gỡ hẳn thật không". */
+  const [hoiGo, datHoiGo] = useState<string | null>(null);
   const idKhoa = useId();
   const [hangCho, moHangCho, dangMo] = useActionState(
     layHangCho,
@@ -37,45 +38,96 @@ export function BangDuyet() {
   );
   const [ketQua, guiDi, dangGui] = useActionState(duyetBai, ketQuaDuyetBanDau);
 
-  const bai = hangCho.bai ?? [];
+  // Còn phiên thì tự mở hàng chờ, không bắt bấm. `useRef` để chỉ mở một lần —
+  // React chạy effect hai lượt ở chế độ phát triển.
+  const daTuMo = useRef(false);
+  useEffect(() => {
+    if (!daVao || daTuMo.current) return;
+    daTuMo.current = true;
+    startTransition(() => moHangCho(new FormData()));
+  }, [daVao, moHangCho]);
+
+  // Xử lý xong bài nào thì đọc lại hàng chờ — danh sách tự đúng, kể cả khi có
+  // bài mới vừa về trong lúc đang duyệt.
+  useEffect(() => {
+    if (ketQua.trangThai !== "xong") return;
+    startTransition(() => moHangCho(new FormData()));
+  }, [ketQua, moHangCho]);
+
+  const daMo = hangCho.trangThai === "xong";
+  // Bỏ ngay bài vừa xử lý, không đợi lượt đọc lại: để nó nằm đó thêm một giây
+  // là mời người ta bấm lần nữa.
+  const bai = (hangCho.bai ?? []).filter(
+    (b) => !(dangMo && ketQua.trangThai === "xong" && b.slug === ketQua.slug),
+  );
 
   return (
     <div>
-      {/* Biểu mẫu mở hàng chờ. Chính nó cũng là chỗ nhập khoá cho mọi thao tác
-          bên dưới — nhập một lần, dùng tiếp. */}
-      <form action={moHangCho} className="border border-ink-line bg-ink-soft p-6">
-        <label
-          htmlFor={idKhoa}
-          className="block text-label uppercase text-paper-dim"
-        >
-          Khoá duyệt bài
-        </label>
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          <input
-            id={idKhoa}
-            name="khoa"
-            type="password"
-            autoComplete="off"
-            value={khoa}
-            onChange={(su) => datKhoa(su.target.value)}
-            placeholder="Dán khoá duyệt bài vào đây"
-            className="h-12 w-full max-w-md border border-ink-line bg-ink px-4 text-body text-paper placeholder:text-paper-dim/80 focus-visible:border-jade"
-          />
-          <button
-            type="submit"
-            disabled={dangMo || khoa.length === 0}
-            className="nut nut-chinh disabled:opacity-40"
-          >
-            {dangMo ? "Đang mở…" : "Mở hàng chờ"}
-          </button>
+      {daMo ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-ink-line pb-4">
+          <p aria-live="polite" className="text-body">
+            {dangMo ? "Đang tải…" : `${bai.length} bài đang chờ`}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6">
+            <button
+              type="button"
+              disabled={dangMo}
+              onClick={() => startTransition(() => moHangCho(new FormData()))}
+              className="link-underline inline-flex min-h-11 items-center text-small text-jade disabled:opacity-40"
+            >
+              Tải lại
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await thoatDuyetBai();
+                window.location.reload();
+              }}
+              className="link-underline inline-flex min-h-11 items-center text-small text-paper-dim"
+            >
+              Thoát
+            </button>
+          </div>
         </div>
-        <p className="mt-3 max-w-[64ch] text-small leading-relaxed text-paper-dim">
-          Khoá do người kỹ thuật đưa cho bạn một lần — cất trong ứng dụng ghi
-          chú hoặc quản lý mật khẩu trên điện thoại. Trang này cố ý không nhớ
-          khoá: mở lại là phải dán lại. (Kỹ thuật: cùng giá trị với{" "}
-          <code>INGEST_TOKEN</code> trên máy chủ.)
+      ) : daVao && hangCho.trangThai === "cho" ? (
+        <p role="status" className="text-body text-paper-dim">
+          Đang mở danh sách bài…
         </p>
-      </form>
+      ) : (
+        <form action={moHangCho} className="border border-ink-line bg-ink-soft p-6">
+          <label
+            htmlFor={idKhoa}
+            className="block text-label uppercase text-paper-dim"
+          >
+            Khoá duyệt bài
+          </label>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <input
+              id={idKhoa}
+              name="khoa"
+              type="password"
+              autoComplete="current-password"
+              value={khoa}
+              onChange={(su) => datKhoa(su.target.value)}
+              placeholder="Dán khoá duyệt bài vào đây"
+              className="h-12 w-full max-w-md border border-ink-line bg-ink px-4 text-body text-paper placeholder:text-paper-dim/80 focus-visible:border-jade"
+            />
+            <button
+              type="submit"
+              // Còn phiên mà cơ sở dữ liệu vừa hỏng thì bấm lại được ngay,
+              // không cần dán khoá.
+              disabled={dangMo || (khoa.length === 0 && !daVao)}
+              className="nut nut-chinh disabled:opacity-40"
+            >
+              {dangMo ? "Đang mở…" : "Mở hàng chờ"}
+            </button>
+          </div>
+          <p className="mt-3 max-w-[64ch] text-small leading-relaxed text-paper-dim">
+            Chỉ cần nhập một lần, máy này sẽ nhớ 30 ngày. Dùng máy của người
+            khác thì bấm “Thoát” khi xong.
+          </p>
+        </form>
+      )}
 
       {hangCho.thongBao ? (
         <p role="status" className="mt-6 border border-warn/50 px-5 py-4 text-body text-warn">
@@ -93,13 +145,25 @@ export function BangDuyet() {
           }`}
         >
           {ketQua.thongBao}
-          {ketQua.trangThai !== "loi" ? " Bấm “Mở hàng chờ” để xem lại." : ""}
+          {ketQua.xemTai ? (
+            <>
+              {" "}
+              <a
+                href={ketQua.xemTai}
+                target="_blank"
+                rel="noreferrer"
+                className="link-underline"
+              >
+                Xem bài trên trang
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
 
-      {hangCho.trangThai === "xong" && bai.length === 0 ? (
+      {daMo && !dangMo && bai.length === 0 ? (
         <p className="mt-10 border border-ink-line bg-ink-soft px-6 py-10 text-center text-body text-paper-dim">
-          Hàng chờ trống.
+          Không còn bài nào chờ duyệt.
         </p>
       ) : null}
 
@@ -200,30 +264,49 @@ export function BangDuyet() {
 
             <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-ink-line pt-6">
               <form action={guiDi}>
-                <input type="hidden" name="khoa" value={khoa} />
                 <input type="hidden" name="slug" value={b.slug} />
                 <input type="hidden" name="viec" value="duyet" />
                 <button
                   type="submit"
-                  disabled={dangGui || khoa.length === 0}
+                  disabled={dangGui}
                   className="nut nut-chinh disabled:opacity-40"
                 >
-                  Duyệt và đăng
+                  {dangGui ? "Đang xử lý…" : "Duyệt và đăng"}
                 </button>
               </form>
 
-              <form action={guiDi}>
-                <input type="hidden" name="khoa" value={khoa} />
-                <input type="hidden" name="slug" value={b.slug} />
-                <input type="hidden" name="viec" value="go" />
+              {/* GỠ LÀ XOÁ HẲN, KHÔNG LẤY LẠI ĐƯỢC — nên phải hỏi lại. Nút này
+                  đứng ngay cạnh nút duyệt, trên điện thoại bấm nhầm là mất bài. */}
+              {hoiGo === b.slug ? (
+                <form action={guiDi} className="flex flex-wrap items-center gap-x-5">
+                  <input type="hidden" name="slug" value={b.slug} />
+                  <input type="hidden" name="viec" value="go" />
+                  <span className="text-small text-warn">Xoá hẳn, không lấy lại được?</span>
+                  <button
+                    type="submit"
+                    disabled={dangGui}
+                    className="link-underline inline-flex min-h-11 items-center text-nav uppercase text-warn disabled:opacity-40"
+                  >
+                    Xoá bài
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => datHoiGo(null)}
+                    className="link-underline inline-flex min-h-11 items-center text-nav uppercase text-paper-dim"
+                  >
+                    Giữ lại
+                  </button>
+                </form>
+              ) : (
                 <button
-                  type="submit"
-                  disabled={dangGui || khoa.length === 0}
+                  type="button"
+                  disabled={dangGui}
+                  onClick={() => datHoiGo(b.slug)}
                   className="link-underline inline-flex min-h-11 items-center text-nav uppercase text-warn disabled:opacity-40"
                 >
                   Gỡ hẳn
                 </button>
-              </form>
+              )}
             </div>
           </li>
         ))}

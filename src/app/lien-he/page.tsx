@@ -39,9 +39,9 @@ export default function TrangLienHe() {
               </h1>
               <ClipReveal delay={120}>
                 <p className="mt-6 max-w-md text-body text-paper-dim">
-                  Để lại thông tin, đội ngũ tư vấn sẽ liên hệ trong giờ làm việc
-                  và gửi bạn bảng hàng, chính sách bán hàng cùng tiến độ đang áp
-                  dụng.
+                  Để lại thông tin, đội ngũ tư vấn {duAn.ten} sẽ liên hệ trong
+                  giờ làm việc và gửi bạn bảng hàng, chính sách bán hàng cùng
+                  tiến độ đang áp dụng.
                 </p>
 
                 <dl className="mt-10 space-y-6 border-t border-ink-line pt-8">

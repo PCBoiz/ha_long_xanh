@@ -71,7 +71,49 @@ function docSoTien(chu: string): number {
 
 const KHONG_LOC = "tat-ca";
 
+/**
+ * SỐ CĂN HIỆN MỖI LƯỢT.
+ *
+ * Đo 22/12/2026 trên bản dựng thật: bản cũ dựng cả 616 căn một lúc, trang cao
+ * 199.441px trên điện thoại 390px — 236 màn hình. Khối "Tiến độ thanh toán" và
+ * biểu mẫu để lại số nằm DƯỚI bảng, nên khách dùng điện thoại gần như không bao
+ * giờ tới được chúng. Hai mươi căn là đủ để so; ai cần thêm thì bấm, ai biết
+ * mình tìm gì thì lọc.
+ */
+const MOI_LUOT = 20;
+
+/** Khoảng giá đầy đủ, đơn vị đồng. `den` là cận trên KHÔNG bao gồm. */
+const KHOANG_GIA = [
+  { ma: "duoi-10", ten: "Dưới 10 tỷ", tu: 0, den: 10e9 },
+  { ma: "10-15", ten: "10–15 tỷ", tu: 10e9, den: 15e9 },
+  { ma: "15-20", ten: "15–20 tỷ", tu: 15e9, den: 20e9 },
+  { ma: "tren-20", ten: "Từ 20 tỷ", tu: 20e9, den: Infinity },
+] as const;
+
+const theoKhoangGia = KHOANG_GIA.map((k) => ({
+  ma: k.ma,
+  ten: k.ten,
+  so: quyCan.can.filter((c) => c.giaGomVat >= k.tu && c.giaGomVat < k.den).length,
+}));
+
+type Can = (typeof quyCan.can)[number];
+
+/**
+ * Mặc định vẫn là ĐƠN GIÁ ĐẤT tăng dần: dòng đầu bảng là căn rẻ nhất trên mỗi
+ * mét vuông, tức bản thân thứ tự đã là một nhận định. Hai cách còn lại là hai
+ * câu khách hỏi nhiều nhất khi đã có sẵn ngân sách hoặc nhu cầu diện tích.
+ */
+const CACH_XEP = {
+  "don-gia": { ten: "Đơn giá đất thấp trước", so: (a: Can, b: Can) => a.donGiaDat - b.donGiaDat },
+  gia: { ten: "Tổng tiền thấp trước", so: (a: Can, b: Can) => a.giaGomVat - b.giaGomVat },
+  "dien-tich": { ten: "Đất rộng trước", so: (a: Can, b: Can) => b.dtDat - a.dtDat },
+} as const;
+type MaXep = keyof typeof CACH_XEP;
+
 export function BangHang() {
+  const [locGia, datLocGia] = useState(KHONG_LOC);
+  const [xep, datXep] = useState<MaXep>("don-gia");
+  const [soHien, datSoHien] = useState(MOI_LUOT);
   const [locLoai, datLocLoai] = useState(KHONG_LOC);
   const [locKhu, datLocKhu] = useState(KHONG_LOC);
   const [locBanGiao, datLocBanGiao] = useState(KHONG_LOC);
@@ -84,18 +126,27 @@ export function BangHang() {
       quyCan.can
         .filter(
           (c) =>
+            thuocKhoangGia(c, locGia) &&
             (locLoai === KHONG_LOC || c.loaiHinh === locLoai) &&
             (locKhu === KHONG_LOC || c.tieuKhu === locKhu) &&
             (locBanGiao === KHONG_LOC || c.banGiao === locBanGiao),
         )
-        // Sắp theo ĐƠN GIÁ ĐẤT tăng dần, không phải theo giá tổng.
-        //
-        // Sắp theo giá tổng thì căn nhỏ luôn đứng đầu — một thứ tự không nói
-        // lên điều gì. Sắp theo đơn giá đất thì dòng đầu bảng là căn đang rẻ
-        // nhất TRÊN MỖI MÉT VUÔNG, tức bản thân thứ tự đã là một nhận định.
-        .sort((a, b) => a.donGiaDat - b.donGiaDat),
-    [locLoai, locKhu, locBanGiao],
+        .sort(CACH_XEP[xep].so),
+    [locGia, locLoai, locKhu, locBanGiao, xep],
   );
+  const dangHien = danhSach.slice(0, soHien);
+  const conLai = danhSach.length - dangHien.length;
+  const dangLoc = [locGia, locLoai, locKhu, locBanGiao].some((l) => l !== KHONG_LOC);
+
+  /** Đổi bộ lọc thì quay về lượt đầu — giữ số cũ là bắt khách cuộn lại từ xa. */
+  const doi = (dat: (v: string) => void) => (v: string) => {
+    dat(v);
+    datSoHien(MOI_LUOT);
+  };
+  const boLoc = () => {
+    for (const dat of [datLocGia, datLocLoai, datLocKhu, datLocBanGiao]) dat(KHONG_LOC);
+    datSoHien(MOI_LUOT);
+  };
 
   const capNhat = new Date(quyCan.docLuc);
   const lienKe = quyCan.donGiaDat["Liền kề"];
@@ -116,9 +167,10 @@ export function BangHang() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-x-10 gap-y-5">
-        <Loc nhan="Loại hình" gia={locLoai} dat={datLocLoai} muc={quyCan.theoLoaiHinh} />
-        <Loc nhan="Tiểu khu" gia={locKhu} dat={datLocKhu} muc={quyCan.theoTieuKhu} />
-        <Loc nhan="Bàn giao" gia={locBanGiao} dat={datLocBanGiao} muc={quyCan.theoBanGiao} />
+        <Loc nhan="Khoảng giá" gia={locGia} dat={doi(datLocGia)} muc={theoKhoangGia} />
+        <Loc nhan="Loại hình" gia={locLoai} dat={doi(datLocLoai)} muc={quyCan.theoLoaiHinh} />
+        <Loc nhan="Tiểu khu" gia={locKhu} dat={doi(datLocKhu)} muc={quyCan.theoTieuKhu} />
+        <Loc nhan="Bàn giao" gia={locBanGiao} dat={doi(datLocBanGiao)} muc={quyCan.theoBanGiao} />
       </div>
 
       {/* ─────────────────────── Ô tính voucher ───────────────────────
@@ -165,6 +217,42 @@ export function BangHang() {
         </p>
       </div>
 
+      {/* Kết quả lọc + cách xếp, đặt SÁT danh sách. `aria-live` để người dùng
+          trình đọc màn hình biết bộ lọc vừa đổi được bao nhiêu căn. */}
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="flex flex-wrap items-center gap-x-5">
+          <p aria-live="polite" className="text-body">
+            <span className="tabular text-jade">{danhSach.length}</span> căn phù hợp
+          </p>
+          {dangLoc ? (
+            <button
+              type="button"
+              onClick={boLoc}
+              className="link-underline inline-flex min-h-11 items-center text-small text-paper-dim"
+            >
+              Bỏ lọc
+            </button>
+          ) : null}
+        </div>
+        <label className="flex flex-wrap items-center gap-x-3 text-small text-paper-dim">
+          Xếp theo
+          <select
+            value={xep}
+            onChange={(su) => {
+              datXep(su.target.value as MaXep);
+              datSoHien(MOI_LUOT);
+            }}
+            className="min-h-11 border-b border-ink-line bg-transparent text-body text-paper focus:border-jade [&>option]:bg-ink [&>option]:text-paper"
+          >
+            {Object.entries(CACH_XEP).map(([ma, c]) => (
+              <option key={ma} value={ma}>
+                {c.ten}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {/* ═══════════════════════ DANH SÁCH TRÊN MÀN HẸP ═══════════════════════
           Bảng mười cột rộng 928px trong một ô cuộn ngang KHÔNG phải là bảng
           dùng được trên điện thoại. Nó không tràn trang nên mọi phép đo tự động
@@ -173,12 +261,11 @@ export function BangHang() {
           Đây là trang quan trọng nhất của cả trang web, và phần lớn khách bất
           động sản Việt Nam mở nó bằng điện thoại.
 
-          Mỗi căn thành một thẻ, xếp theo ĐÚNG thứ tự bảng: đơn giá đất tăng
-          dần. Thứ tự các dòng trong thẻ là thứ tự người mua thật sự hỏi:
+          Mỗi căn thành một thẻ, xếp theo ĐÚNG thứ tự bảng. Thứ tự các dòng trong thẻ là thứ tự người mua thật sự hỏi:
           căn nào → bao nhiêu tiền → đắt hay rẻ so với căn bên cạnh → còn lại
           là chi tiết. */}
-      <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:hidden">
-        {danhSach.map((c) => (
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:hidden">
+        {dangHien.map((c) => (
           <li key={c.ma} className="border border-ink-line bg-ink-soft p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span className="tabular font-display text-h3 font-normal text-paper">
@@ -243,13 +330,14 @@ export function BangHang() {
                 </dd>
               </div>
             </dl>
+            <HoiCan ma={c.ma} className="mt-3" />
           </li>
         ))}
       </ul>
 
       {/* Bảng đầy đủ giữ nguyên cho màn rộng — ở đó nó đọc được thật, và so
           hàng ngang giữa các căn là việc bảng làm tốt hơn hẳn thẻ. */}
-      <VungCuonNgang nhan="Bảng hàng chi tiết từng căn" className="mt-8 hidden lg:block">
+      <VungCuonNgang nhan="Bảng hàng chi tiết từng căn" className="mt-4 hidden lg:block">
         <table className="w-full min-w-[58rem] border-collapse text-left">
           <thead>
             <tr className="border-b border-ink-line align-bottom">
@@ -280,10 +368,13 @@ export function BangHang() {
               <Th right>
                 Đơn giá đất<Don>triệu/m²</Don>
               </Th>
+              <Th>
+                <span className="sr-only">Hỏi tư vấn</span>
+              </Th>
             </tr>
           </thead>
           <tbody>
-            {danhSach.map((c) => (
+            {dangHien.map((c) => (
               <tr key={c.ma} className="border-b border-ink-line/60">
                 <Td>
                   <span className="tabular text-h4 text-paper">{c.ma}</span>
@@ -309,11 +400,30 @@ export function BangHang() {
                   </Td>
                 ) : null}
                 <Td right>{trieu(c.donGiaDat)}</Td>
+                <Td>
+                  {/* Chừa mép phải cho hai nút Zalo và gọi luôn nổi ở đó. */}
+                  <HoiCan ma={c.ma} className="mr-8" />
+                </Td>
               </tr>
             ))}
           </tbody>
         </table>
       </VungCuonNgang>
+
+      {conLai > 0 ? (
+        <div className="mt-8 text-center">
+          <button
+            type="button"
+            onClick={() => datSoHien((n) => n + MOI_LUOT)}
+            className="nut nut-phu"
+          >
+            Xem thêm {Math.min(MOI_LUOT, conLai)} căn
+          </button>
+          <p className="tabular mt-3 text-small text-paper-dim">
+            Đang xem {dangHien.length} / {danhSach.length} căn
+          </p>
+        </div>
+      ) : null}
 
       {danhSach.length === 0 ? (
         <p className="mt-6 text-body text-paper-dim">
@@ -369,6 +479,30 @@ export function BangHang() {
 
 /* ───────────────────────────── Mảnh nhỏ ────────────────────────────────── */
 
+function thuocKhoangGia(c: Can, ma: string): boolean {
+  const k = KHOANG_GIA.find((x) => x.ma === ma);
+  return !k || (c.giaGomVat >= k.tu && c.giaGomVat < k.den);
+}
+
+/**
+ * Từ MỘT CĂN CỤ THỂ tới biểu mẫu đã điền sẵn mã căn đó.
+ *
+ * Trước đây khách ưng một căn thì phải tự nhớ mã, tự cuộn xuống biểu mẫu, tự gõ
+ * lại. Biểu mẫu đọc `?can=` — xem `DangKyForm`. Dùng `<a>` chứ không phải
+ * `<Link>`: hai mươi thẻ là hai mươi lượt tải trước cùng một trang.
+ */
+function HoiCan({ ma, className = "" }: { ma: string; className?: string }) {
+  return (
+    <a
+      href={`/lien-he?can=${encodeURIComponent(ma)}`}
+      aria-label={`Hỏi căn ${ma}`}
+      className={`link-underline inline-flex min-h-11 items-center whitespace-nowrap text-small text-jade ${className}`}
+    >
+      Hỏi căn này
+    </a>
+  );
+}
+
 function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
   return (
     <th
@@ -416,11 +550,12 @@ function Loc({
   nhan: string;
   gia: string;
   dat: (v: string) => void;
-  muc: { ten: string; so: number }[];
+  /** `ma` chỉ cần khi giá trị lọc khác chữ hiện ra. */
+  muc: { ma?: string; ten: string; so: number }[];
 }) {
   const luaChon = [
     { ma: KHONG_LOC, ten: "Tất cả", so: 0 },
-    ...muc.map((m) => ({ ma: m.ten, ten: m.ten, so: m.so })),
+    ...muc.map((m) => ({ ma: m.ma ?? m.ten, ten: m.ten, so: m.so })),
   ];
 
   return (

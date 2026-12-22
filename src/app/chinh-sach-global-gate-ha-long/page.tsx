@@ -105,7 +105,7 @@ export default function TrangChinhSach() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Chính sách bán hàng gồm *những gì*" />
+                <SplitReveal text="Chính sách bán hàng Vinhomes Global Gate Hạ Long gồm *những gì*" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">
