@@ -1,3 +1,4 @@
+import net from "node:net";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
@@ -40,6 +41,31 @@ import * as schema from "./schema";
  */
 const CHUOI_MAU = ["nguoi_dung:mat_khau", "ep-abc-123-pooler", "ten_db"];
 
+/**
+ * Chờ mỗi địa chỉ bao lâu khi mở kết nối mới (mặc định của Node là 250ms).
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * ⚠️ ĐÂY MỚI LÀ GỐC CỦA LỖI "NEON NGỦ DẬY" (tìm ra 22/12/2026).
+ *
+ * Tên miền có nhiều địa chỉ thì Node thử lần lượt, mỗi địa chỉ chỉ chờ 250ms.
+ * Neon của trang đặt ở Mỹ, một vòng đi về từ Việt Nam đã 250–285ms: đúng ngay
+ * ngưỡng, nên kết nối mới lúc được lúc hỏng. Hộp chứa lại không có IPv6, nên
+ * các địa chỉ IPv6 hỏng tức thì và lượt thử kết thúc bằng thất bại.
+ *
+ * Dựng lại trong phòng thử (ba IPv4 bắt tay chậm + ba IPv6 không tới được):
+ *
+ *     chờ 250ms    hỏng sau 783ms, "fetch failed", ETIMEDOUT, không mã Postgres
+ *     chờ 3000ms   được, 1.066ms
+ *
+ * Trên trang thật mỗi lần hỏng cũng mất 761–790ms, tức ba lần 250ms. Kết nối đã
+ * mở thì dùng lại được vài giây, nên gọi liền sau đó thấy "đã ấm". Chính điều đó
+ * làm nó trông giống máy ngủ dậy suốt từ tháng 9.
+ *
+ * Đặt cho cả tiến trình vì `fetch` của Node không cho đặt riêng từng lời gọi.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+const CHO_MOI_DIA_CHI_MS = 2500;
+
 let boNho: ReturnType<typeof taoKetNoi> | null | undefined;
 
 function taoKetNoi() {
@@ -61,6 +87,8 @@ function taoKetNoi() {
     );
     return null;
   }
+
+  net.setDefaultAutoSelectFamilyAttemptTimeout(CHO_MOI_DIA_CHI_MS);
 
   // Trình điều khiển HTTP của Neon gửi mỗi truy vấn thành một yêu cầu HTTPS,
   // không giữ kết nối TCP thường trực. Chậm hơn chút ở truy vấn lẻ nhưng không
@@ -121,7 +149,11 @@ export { schema };
  *     lần 2   200  ok     1.312ms
  *     lần 3   200  ok       249ms
  *
- * Tức Neon có lúc cần hơn 2,7 giây mới dậy. Trong đúng khe đó, bài Antigravity
+ * (Cùng ngày tìm ra phần lớn các lần hỏng này là do kết nối bị cắt ở 250ms, xem
+ * `CHO_MOI_DIA_CHI_MS`: có lúc cả bốn lần đều hỏng, tổng 9.363ms. Vẫn giữ thử lại
+ * cho lúc máy ngủ thật hoặc mạng chập chờn.)
+ *
+ * Trong đúng khe đó, bài Antigravity
  * đẩy sang bị trả 500, và chủ trang bấm duyệt thì gặp "Không cập nhật được".
  *
  * Tổng thời gian chờ thêm tối đa 1,2 + 2 + 3 = 6,2 giây, chỉ khi cơ sở dữ liệu
