@@ -11,7 +11,23 @@ Kho anh em: `D:\Dự án cô Giang` (Antigravity OS) — nơi sinh ra bài đăn
 
 ---
 
-## 22/12/2026 — VÒNG 33 · bớt thao tác cho khách, cho người duyệt bài và cho việc đưa trang lên — CHƯA DEPLOY
+## 22/12/2026 — VÒNG 34 · bản vòng 33 ĐÃ LÊN TRANG; vì sao HSTS vẫn không có
+
+Chủ trang chạy `./trien-khai.sh` lúc gần 20:00. Đo trên trang thật ngay sau đó:
+`/api/suc-khoe` báo `phienBan: a3c6d00`, 31/31 địa chỉ trong sitemap trả 200,
+bảng hàng có "Hỏi căn này", `/llms.txt` có câu giá, tự cập nhật đã BẬT.
+
+**HSTS vẫn vắng, dù script có `caddy reload` từ 18/09.** Nguyên nhân thật: Docker
+gắn Caddyfile theo chính tệp đó, còn `git pull` thay bằng tệp mới cùng tên. Hộp
+chứa vẫn cầm tệp cũ, nên reload nạp lại đúng cấu hình cũ mà không báo lỗi. Giờ
+script so nội dung hai bên, khác thì dựng lại hộp chứa Caddy (ngắt vài giây).
+
+⚠️ Bài học: "lệnh không báo lỗi" chưa phải là "đã có tác dụng". Muốn biết thì đo
+đúng thứ mình cần, ở đây là header trên trang thật.
+
+---
+
+## 22/12/2026 — VÒNG 33 · bớt thao tác cho khách, cho người duyệt bài và cho việc đưa trang lên — ĐÃ DEPLOY
 
 Chủ trang yêu cầu: "cải tiến tất cả, thêm quy trình tự động hóa, tối giản thao
 tác cho người dùng dễ hiểu". Đo trước rồi mới sửa.

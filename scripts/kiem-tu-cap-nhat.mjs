@@ -34,12 +34,19 @@ case "$*" in
   "image inspect halongxanh-web:truoc") [[ -f $T/tag-truoc ]] ;;
   "tag halongxanh-web:truoc halongxanh-web:hien-tai") cp $T/tag-truoc $T/tag-hien-tai ;;
   tag*halongxanh-web:truoc) echo "$2" > $T/tag-truoc ;;
+  "compose exec -T caddy cat /etc/caddy/Caddyfile") cat $T/caddy-dang-gan ;;
+  "compose up -d --no-deps --force-recreate caddy") cp Caddyfile $T/caddy-dang-gan; echo 2 > $T/caddy-dang-khoi-dong ;;
   "compose build") cat noi-dung > $T/tag-hien-tai ;;
-  "compose up"*) cp $T/tag-hien-tai $T/chay; echo "$PHIEN_BAN" > $T/phien-ban ;;
+  "compose up"*) [[ -f $T/caddy-dang-gan ]] || cp Caddyfile $T/caddy-dang-gan
+    cp $T/tag-hien-tai $T/chay; echo "$PHIEN_BAN" > $T/phien-ban ;;
   *".env ]"*) exit 1 ;;
   "compose exec -T web node"*) [[ "$(cat $T/chay)" != hong ]] ;;
 esac`);
-lenh("curl", `case "$*" in *http_code*) printf 200 ;; *robots*) echo "GPTBot" ;; esac`);
+// Caddy vừa dựng lại thì hai lần gọi đầu bị từ chối, như ngoài đời.
+lenh("curl", `
+cho="$(cat "${TT}/caddy-dang-khoi-dong" 2>/dev/null || echo 0)"
+if [[ "$*" == *http_code* && "$cho" -gt 0 ]]; then echo $((cho - 1)) > "${TT}/caddy-dang-khoi-dong"; printf 000; exit 7; fi
+case "$*" in *http_code*) printf 200 ;; *robots*) echo "GPTBot" ;; esac`);
 lenh("crontab", `if [[ "$1" == "-l" ]]; then cat "${TT}/cron" 2>/dev/null; else cat > "${TT}/cron"; fi`);
 lenh("sleep", "exit 0");
 
@@ -113,10 +120,21 @@ try {
   const giu = spawnSync("bash", ["-c", `exec 9>"${may}/.khoa-trien-khai"; flock -n 9; bash "${may}/trien-khai.sh"; exit $?`], { env: moiTruong });
   kiem("đang có lần triển khai khác thì không chen vào", giu.status === 75, String(giu.status));
 
+  // Docker gắn Caddyfile theo tệp, `git pull` thay tệp mới: hộp chứa Caddy vẫn cầm
+  // bản cũ cho tới khi được dựng lại. Thiếu bước đó, HSTS từng vắng ba tháng.
+  const soLanDungCaddy = () => doc("goi").split("\n").filter((d) => d.includes("--force-recreate caddy")).length;
+  kiem("Caddyfile không đổi thì không dựng lại Caddy", soLanDungCaddy() === 0, doc("goi"));
+  writeFileSync(join(nguon, "Caddyfile"), readFileSync(join(nguon, "Caddyfile"), "utf8") + "# doi\n");
+  banMoi("ban-caddy");
+  chay("tu-cap-nhat.sh");
+  kiem("Caddyfile đổi thì Caddy nhận được bản mới",
+    soLanDungCaddy() === 1 && readFileSync(join(TT, "caddy-dang-gan"), "utf8") === readFileSync(join(may, "Caddyfile"), "utf8"), nhatKy());
+  kiem("Caddy khởi động chậm vài giây thì không quay về bản cũ oan", doc("chay") === "ban-caddy", nhatKy());
+
   env(0);
   banMoi("ban-5");
   chay("tu-cap-nhat.sh");
-  kiem("TU_CAP_NHAT=0 thì không tự lên", doc("chay") === "ban-4");
+  kiem("TU_CAP_NHAT=0 thì không tự lên", doc("chay") === "ban-caddy");
   r = chay("trien-khai.sh");
   kiem("chạy tay vẫn lên, và gỡ dòng lịch tự cập nhật", doc("chay") === "ban-5" && !/tu-cap-nhat/.test(doc("cron")), r.stdout + r.stderr);
 } finally {
