@@ -1,6 +1,7 @@
 // Neon ngủ dậy chậm thì truy vấn phải CHỜ ĐƯỢC, còn lỗi thật thì phải báo ngay.
 // Số đo sinh ra phép kiểm này: 22/12/2026, một lần thử lại (2,7 giây) chưa đủ.
-import { thuLaiKhiNguDay } from "../src/db/index";
+import net from "node:net";
+import { layDb, thuLaiKhiNguDay } from "../src/db/index";
 
 console.warn = () => {};
 let hong = 0;
@@ -37,6 +38,12 @@ async function chay() {
   kiem("lỗi Postgres thật (bảng không có) → báo ngay, không thử lại", r.kq === that && r.goi === 1);
   r = await thu(1, dangDay);
   kiem("Postgres báo 'đang khởi động' → chờ rồi thử lại", r.kq === "ok" && r.goi === 2);
+
+  // Neon ở Mỹ, một vòng 250–285ms. Để mặc định 250ms của Node là kết nối mới
+  // hỏng hàng loạt — xem `CHO_MOI_DIA_CHI_MS`.
+  process.env.DATABASE_URL = "postgresql://thu:placeholder@localhost/thu";
+  layDb();
+  kiem("mở kết nối mới chờ ít nhất 2 giây cho mỗi địa chỉ", net.getDefaultAutoSelectFamilyAttemptTimeout() >= 2000);
 
   console.log(hong ? `✗ ${hong}/${tong} hỏng` : `✓ ${tong}/${tong} đạt`);
   process.exit(hong ? 1 : 0);

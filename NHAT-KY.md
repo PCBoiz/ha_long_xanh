@@ -11,6 +11,24 @@ Kho anh em: `D:\Dự án cô Giang` (Antigravity OS) — nơi sinh ra bài đăn
 
 ---
 
+## 22/12/2026 — VÒNG 35 · "Neon ngủ dậy" thật ra là kết nối bị cắt ở 250ms
+
+Sau vòng 34, HSTS đã có trên trang thật và tự cập nhật chạy đúng lần đầu không
+cần người. Nhưng `/api/suc-khoe` vẫn trả 503 sau 9.363ms, tức **cả bốn lần thử
+đều hỏng**. Trừ thời gian chờ thì mỗi lần hỏng khoảng 790ms, bằng ba lần 250ms.
+
+Node chỉ chờ 250ms cho mỗi địa chỉ khi mở kết nối mới, còn Neon đặt ở Mỹ cách một
+vòng 250–285ms. Dựng lại được: chờ 250ms thì hỏng sau 783ms, chờ 3 giây thì được.
+Đã nâng lên 2,5 giây trong `src/db/index.ts`.
+
+⚠️ Lời giải thích cũ ("Neon ngủ, lần đầu luôn hỏng") đứng trong mã từ 07/09 vì số
+đo lúc đó cũng khớp với nó. Con số lặp lại đều đặn (761ms) mới là manh mối.
+
+Chuyển Neon về Singapore (mục A, `BAT-DAU-TAI-DAY.md`) vẫn đáng làm: mỗi truy vấn
+nhanh hơn khoảng 5 lần.
+
+---
+
 ## 22/12/2026 — VÒNG 34 · bản vòng 33 ĐÃ LÊN TRANG; vì sao HSTS vẫn không có
 
 Chủ trang chạy `./trien-khai.sh` lúc gần 20:00. Đo trên trang thật ngay sau đó:
