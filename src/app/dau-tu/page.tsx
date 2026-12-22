@@ -42,7 +42,7 @@ export default function TrangDauTu() {
           <div className="grid gap-x-12 gap-y-8 md:grid-cols-12">
             <div className="md:col-span-7">
               <h1 className="font-display text-h1 font-normal text-balance">
-                <SplitReveal text="Cơ hội, và *cả* rủi ro" />
+                <SplitReveal text="Đầu tư Vinhomes Global Gate Hạ Long: cơ hội, và *cả* rủi ro" />
               </h1>
             </div>
             <div className="md:col-span-4 md:col-start-9 md:self-end">

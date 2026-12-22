@@ -72,6 +72,7 @@ export default async function TrangSanPham({
             </Link>
             <h1 className="mt-6 max-w-4xl font-display text-h1 font-normal">
               <SplitReveal text={dong.ten} stagger={90} />
+              <span className="mt-3 block text-h3 text-paper/75">{duAn.ten}</span>
             </h1>
           </div>
         </div>

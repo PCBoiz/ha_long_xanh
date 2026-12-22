@@ -79,7 +79,7 @@ export function layDb() {
 export { schema };
 
 /**
- * Chạy một truy vấn, và THỬ LẠI ĐÚNG MỘT LẦN nếu cơ sở dữ liệu đang ngủ dậy.
+ * Chạy một truy vấn, và THỬ LẠI (tối đa ba lần) nếu cơ sở dữ liệu đang ngủ dậy.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * ⚠️ KHÔNG PHẢI "THỬ LẠI CHO CHẮC". ĐÂY LÀ BẢN VÁ CHO MỘT LỖI ĐO ĐƯỢC.
@@ -111,23 +111,45 @@ export { schema };
  * Còn `42P01` (bảng không tồn tại) hay `28P01` (sai mật khẩu) là lỗi thật: thử
  * lại chỉ làm mọi trang chậm gấp đôi rồi vẫn hỏng, và làm nhật ký khó đọc hơn.
  *
- * ĐÚNG MỘT LẦN, không phải vòng lặp. Máy đã dậy thì một lần là đủ; máy chết
- * thật thì thử mười lần cũng thế, mà khách phải chờ mười lần lâu hơn.
+ * ───────────────────────────────────────────────────────────────────────────
+ * ⚠️ BA LẦN THỬ LẠI, KHÔNG PHẢI MỘT (sửa 22/12/2026, có số đo).
+ *
+ * Bản cũ thử lại đúng một lần sau 1,2 giây, với lý do "máy đã dậy thì một lần
+ * là đủ". Đo lại trên trang thật sau một quãng vắng khách:
+ *
+ *     lần 1   503  hỏng   2.717ms   ← ĐÃ gồm một lần thử lại, vẫn hỏng
+ *     lần 2   200  ok     1.312ms
+ *     lần 3   200  ok       249ms
+ *
+ * Tức Neon có lúc cần hơn 2,7 giây mới dậy. Trong đúng khe đó, bài Antigravity
+ * đẩy sang bị trả 500, và chủ trang bấm duyệt thì gặp "Không cập nhật được".
+ *
+ * Tổng thời gian chờ thêm tối đa 1,2 + 2 + 3 = 6,2 giây, chỉ khi cơ sở dữ liệu
+ * thật sự không trả lời. Khách không đứng đợi quãng đó: `/tin-tuc` gửi khung
+ * trang ra trước và dùng bộ nhớ đệm (xem `lib/tin-tuc.ts`).
  * ═══════════════════════════════════════════════════════════════════════════
  */
-export async function thuLaiKhiNguDay<T>(chay: () => Promise<T>): Promise<T> {
-  try {
-    return await chay();
-  } catch (loi) {
-    const layMa = (x: unknown) => (x as { code?: string } | undefined)?.code;
-    const ma = layMa(loi) ?? layMa((loi as { cause?: unknown }).cause);
-    if (ma) throw loi; // Lỗi Postgres thật — thử lại vô ích.
+const CHO_GIUA_CAC_LAN_MS = [1200, 2000, 3000];
 
-    console.warn(
-      "[db] Truy vấn đầu tiên thất bại không kèm mã Postgres — nhiều khả năng " +
-        "Neon đang ngủ dậy. Chờ 1,2 giây rồi thử lại một lần.",
-    );
-    await new Promise((tiep) => setTimeout(tiep, 1200));
-    return await chay();
+export async function thuLaiKhiNguDay<T>(
+  chay: () => Promise<T>,
+  cho: readonly number[] = CHO_GIUA_CAC_LAN_MS,
+): Promise<T> {
+  for (let lan = 0; ; lan++) {
+    try {
+      return await chay();
+    } catch (loi) {
+      const layMa = (x: unknown) => (x as { code?: string } | undefined)?.code;
+      const ma = layMa(loi) ?? layMa((loi as { cause?: unknown }).cause);
+      // Có mã = lỗi Postgres thật, thử lại vô ích. Trừ `57P03`: chính Postgres
+      // nói "đang khởi động, chưa nhận kết nối" — đúng tình huống cần chờ.
+      if ((ma && ma !== "57P03") || lan >= cho.length) throw loi;
+
+      console.warn(
+        `[db] Truy vấn thất bại không kèm mã Postgres — nhiều khả năng Neon đang ` +
+          `ngủ dậy. Chờ ${cho[lan]}ms rồi thử lại (lần ${lan + 1}/${cho.length}).`,
+      );
+      await new Promise((tiep) => setTimeout(tiep, cho[lan]));
+    }
   }
 }

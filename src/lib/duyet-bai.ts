@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
-import { layDb, schema } from "@/db";
+import { layDb, schema, thuLaiKhiNguDay } from "@/db";
 import { xoaBoNhoDemBai } from "@/lib/tin-tuc";
 import { DUONG_DAN } from "@/lib/duong-dan";
 import type { KetQuaDuyet, KetQuaHangCho } from "@/lib/duyet-bai-kieu";
@@ -27,8 +27,14 @@ import { baoIndexNow } from "@/lib/indexnow";
  */
 
 import { timingSafeEqual } from "node:crypto";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { demMotLuotTuHeader } from "@/lib/gioi-han-tan-suat";
+import {
+  SO_GIAY_PHIEN,
+  TEN_COOKIE_DUYET,
+  phienHopLe,
+  taoPhien,
+} from "@/lib/phien-duyet";
 
 function tokenKhop(nhanDuoc: string, mongDoi: string): boolean {
   const a = Buffer.from(nhanDuoc, "utf8");
@@ -58,12 +64,60 @@ function tokenKhop(nhanDuoc: string, mongDoi: string): boolean {
  * nói cho kẻ dò biết chính xác nó cần chờ bao lâu rồi thử tiếp.
  * ═══════════════════════════════════════════════════════════════════════════
  */
+const DUONG_DUYET = "/duyet-bai";
+
 async function conLuot(): Promise<boolean> {
   return !demMotLuotTuHeader("duyet-bai", await headers(), 10, 60).vuot;
 }
 
 /**
- * Lấy hàng chờ — CHỈ khi đưa đúng khoá.
+ * Người này có được vào không? Hoặc còn phiên, hoặc vừa đưa đúng khoá.
+ *
+ * Đúng khoá thì đặt luôn phiên 30 ngày — xem `lib/phien-duyet.ts`. Phiên còn
+ * hiệu lực thì KHÔNG đếm vào hạn mức gõ khoá: hạn mức sinh ra để chặn dò khoá,
+ * mà người có phiên không gõ khoá nào. Bản trước đếm cả hai, nên duyệt bài thứ
+ * mười một trong một phút sẽ gặp câu "Khoá không đúng" dù khoá đúng.
+ */
+async function duocVao(duLieu: FormData, token: string): Promise<boolean> {
+  const khoCookie = await cookies();
+  if (phienHopLe(token, khoCookie.get(TEN_COOKIE_DUYET)?.value)) return true;
+
+  // ⚠️ PHẢI `.trim()`. Thiếu nó là một lỗi TÀNG HÌNH và đã tốn thật.
+  //
+  // Khoá dài 64 ký tự nên trong mọi ghi chú, email hay tin nhắn nó đều BỊ NGẮT
+  // XUỐNG DÒNG. Người dùng quét chuột chọn cả hai dòng rồi dán — chuỗi dán vào
+  // mang theo một ký tự xuống dòng ở giữa hoặc ở cuối.
+  //
+  // Ô nhập là `type="password"` nên màn hình chỉ hiện một hàng chấm: không có
+  // cách nào NHÌN ra thừa ký tự. Trang báo đúng ba chữ "Khoá không đúng", và
+  // người dùng đi kiểm biến môi trường trên máy chủ — tức là đi tìm một lỗi
+  // không tồn tại.
+  //
+  // Khoảng trắng ở hai đầu KHÔNG BAO GIỜ là một phần của khoá, nên cắt đi
+  // không nới lỏng bảo mật chút nào. So sánh vẫn theo thời gian hằng số.
+  const khoa = String(duLieu.get("khoa") ?? "").trim();
+  if (!(await conLuot()) || !khoa || !tokenKhop(khoa, token)) return false;
+
+  khoCookie.set(TEN_COOKIE_DUYET, taoPhien(token), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    // `lax` chứ không `strict`: chủ trang hay mở màn này từ liên kết trong Zalo
+    // hoặc Antigravity, và `strict` không gửi cookie ở lượt mở đó — tức là lại
+    // bắt nhập khoá. `lax` vẫn chặn trang khác tự gửi biểu mẫu thay mình.
+    sameSite: "lax",
+    path: DUONG_DUYET,
+    maxAge: SO_GIAY_PHIEN,
+  });
+  return true;
+}
+
+/** Bấm "Thoát" — dùng khi vừa duyệt bài trên máy của người khác. */
+export async function thoatDuyetBai(): Promise<void> {
+  (await cookies()).delete({ name: TEN_COOKIE_DUYET, path: DUONG_DUYET });
+}
+
+/**
+ * Lấy hàng chờ — CHỈ khi còn phiên hoặc đưa đúng khoá.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * ⚠️ HÀM NÀY SINH RA ĐỂ VÁ MỘT LỖ HỔNG THẬT, ĐỪNG GỠ BỎ.
@@ -89,21 +143,7 @@ export async function layHangCho(
   if (!token) {
     return { trangThai: "loi", thongBao: "Máy chủ chưa cấu hình INGEST_TOKEN." };
   }
-  // ⚠️ PHẢI `.trim()`. Thiếu nó là một lỗi TÀNG HÌNH và đã tốn thật.
-  //
-  // Khoá dài 64 ký tự nên trong mọi ghi chú, email hay tin nhắn nó đều BỊ NGẮT
-  // XUỐNG DÒNG. Người dùng quét chuột chọn cả hai dòng rồi dán — chuỗi dán vào
-  // mang theo một ký tự xuống dòng ở giữa hoặc ở cuối.
-  //
-  // Ô nhập là `type="password"` nên màn hình chỉ hiện một hàng chấm: không có
-  // cách nào NHÌN ra thừa ký tự. Trang báo đúng ba chữ "Khoá không đúng", và
-  // người dùng đi kiểm biến môi trường trên máy chủ — tức là đi tìm một lỗi
-  // không tồn tại.
-  //
-  // Khoảng trắng ở hai đầu KHÔNG BAO GIỜ là một phần của khoá, nên cắt đi
-  // không nới lỏng bảo mật chút nào. So sánh vẫn theo thời gian hằng số.
-  const khoa = String(duLieu.get("khoa") ?? "").trim();
-  if (!(await conLuot()) || !khoa || !tokenKhop(khoa, token)) {
+  if (!(await duocVao(duLieu, token))) {
     return { trangThai: "loi", thongBao: "Khoá không đúng." };
   }
 
@@ -192,7 +232,7 @@ function dungLaiCacTrang(slug: string): void {
  * một địa chỉ giờ trả 404 thì càng nên để Bing biết sớm thay vì tiếp tục hiện
  * trong kết quả.
  */
-async function baoTimKiem(slug: string, viec: string): Promise<void> {
+async function baoTimKiem(slug: string, viec: string): Promise<{ moDuoc: boolean }> {
   // ⚠️ BÀI HẸN NGÀY TƯƠNG LAI: KHÔNG BÁO LÚC DUYỆT (sửa 12/09).
   //
   // Duyệt một bài có `ngayDang` ngày mai → trang bài trả 404 cho tới đúng ngày
@@ -207,7 +247,7 @@ async function baoTimKiem(slug: string, viec: string): Promise<void> {
     const { docMotBai } = await import("@/lib/tin-tuc");
     if (!(await docMotBai(slug))) {
       console.info("[indexnow] Bài hẹn ngày sau — chưa báo, sẽ báo khi tới ngày.");
-      return;
+      return { moDuoc: false };
     }
   }
   const ketQua = await baoIndexNow([
@@ -218,6 +258,15 @@ async function baoTimKiem(slug: string, viec: string): Promise<void> {
   if (!ketQua.daGui) {
     console.info("[indexnow] Không gửi:", ketQua.lyDo);
   }
+  return { moDuoc: viec === "duyet" };
+}
+
+/** Câu báo sau khi xong việc — nói đúng bài đã xem được hay còn hẹn ngày. */
+function baoXong(slug: string, viec: string, moDuoc: boolean): KetQuaDuyet {
+  if (viec !== "duyet") return { trangThai: "xong", thongBao: "Đã gỡ bài.", slug };
+  return moDuoc
+    ? { trangThai: "xong", thongBao: "Đã đăng bài.", slug, xemTai: `${DUONG_DAN.tinTuc}/${slug}` }
+    : { trangThai: "xong", thongBao: "Đã duyệt. Bài sẽ tự hiện khi tới ngày hẹn.", slug };
 }
 
 export async function duyetBai(
@@ -229,21 +278,7 @@ export async function duyetBai(
     return { trangThai: "loi", thongBao: "Máy chủ chưa cấu hình INGEST_TOKEN." };
   }
 
-  // ⚠️ PHẢI `.trim()`. Thiếu nó là một lỗi TÀNG HÌNH và đã tốn thật.
-  //
-  // Khoá dài 64 ký tự nên trong mọi ghi chú, email hay tin nhắn nó đều BỊ NGẮT
-  // XUỐNG DÒNG. Người dùng quét chuột chọn cả hai dòng rồi dán — chuỗi dán vào
-  // mang theo một ký tự xuống dòng ở giữa hoặc ở cuối.
-  //
-  // Ô nhập là `type="password"` nên màn hình chỉ hiện một hàng chấm: không có
-  // cách nào NHÌN ra thừa ký tự. Trang báo đúng ba chữ "Khoá không đúng", và
-  // người dùng đi kiểm biến môi trường trên máy chủ — tức là đi tìm một lỗi
-  // không tồn tại.
-  //
-  // Khoảng trắng ở hai đầu KHÔNG BAO GIỜ là một phần của khoá, nên cắt đi
-  // không nới lỏng bảo mật chút nào. So sánh vẫn theo thời gian hằng số.
-  const khoa = String(duLieu.get("khoa") ?? "").trim();
-  if (!(await conLuot()) || !khoa || !tokenKhop(khoa, token)) {
+  if (!(await duocVao(duLieu, token))) {
     return { trangThai: "loi", thongBao: "Khoá không đúng." };
   }
 
@@ -303,25 +338,27 @@ export async function duyetBai(
       return { trangThai: "loi", thongBao: "Không cập nhật được. Thử lại." };
     }
 
+    xoaBoNhoDemBai();
     dungLaiCacTrang(slug);
-    await baoTimKiem(slug, viec);
-    return {
-      trangThai: "xong",
-      thongBao: viec === "duyet" ? "Đã đăng bài." : "Đã gỡ bài.",
-    };
+    const { moDuoc } = await baoTimKiem(slug, viec);
+    return baoXong(slug, viec, moDuoc);
   }
 
   try {
     if (viec === "duyet") {
-      await db
-        .update(schema.baiViet)
-        .set({ trangThai: "dang", duyetLuc: new Date() })
-        .where(
-          and(
-            eq(schema.baiViet.slug, slug),
-            eq(schema.baiViet.trangThai, "cho"),
+      // Bọc `thuLaiKhiNguDay` như đường đọc và cổng nhận bài. Chạy lại hai lần
+      // cũng ra cùng một kết quả nên thử lại là an toàn.
+      await thuLaiKhiNguDay(() =>
+        db
+          .update(schema.baiViet)
+          .set({ trangThai: "dang", duyetLuc: new Date() })
+          .where(
+            and(
+              eq(schema.baiViet.slug, slug),
+              eq(schema.baiViet.trangThai, "cho"),
+            ),
           ),
-        );
+      );
     } else if (viec === "go") {
       // GỠ là XOÁ HẲN, không phải chuyển về chờ.
       //
@@ -329,7 +366,9 @@ export async function duyetBai(
       // lại trong hàng chờ thì lần sau mở màn hình duyệt lại phải đọc lại và
       // quyết định lại đúng bài đó — và sau vài chục bài, hàng chờ đầy những
       // thứ đã bị từ chối, đến mức không ai còn mở nữa.
-      await db.delete(schema.baiViet).where(eq(schema.baiViet.slug, slug));
+      await thuLaiKhiNguDay(() =>
+        db.delete(schema.baiViet).where(eq(schema.baiViet.slug, slug)),
+      );
     } else {
       return { trangThai: "loi", thongBao: "Việc không hợp lệ." };
     }
@@ -344,10 +383,6 @@ export async function duyetBai(
   // đệm hết hạn — cả bộ nhớ trong tiến trình của `docBaiViet` (xem tin-tuc.ts).
   xoaBoNhoDemBai();
   dungLaiCacTrang(slug);
-  await baoTimKiem(slug, viec);
-
-  return {
-    trangThai: "xong",
-    thongBao: viec === "duyet" ? "Đã đăng bài." : "Đã gỡ bài.",
-  };
+  const { moDuoc } = await baoTimKiem(slug, viec);
+  return baoXong(slug, viec, moDuoc);
 }

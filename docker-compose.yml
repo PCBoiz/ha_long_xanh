@@ -11,6 +11,9 @@
 
 services:
   web:
+    # Đặt tên ảnh rõ ràng để `trien-khai.sh` giữ được bản trước
+    # (`halongxanh-web:truoc`) và quay về khi bản mới hỏng.
+    image: halongxanh-web:hien-tai
     build:
       context: .
       args:
@@ -28,6 +31,9 @@ services:
       # file này nằm trong mã nguồn còn `.env` thì không.
       DATABASE_URL: ${DATABASE_URL}
       INGEST_TOKEN: ${INGEST_TOKEN}
+      # Mã bản đang chạy, do `trien-khai.sh` điền — KHÔNG đặt trong `.env`.
+      # `/api/suc-khoe` trả lại nó, nên từ ngoài biết ngay trang đã lên bản nào.
+      PHIEN_BAN: ${PHIEN_BAN:-}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
       NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-}
       # ⚠️ BIẾN NÀY TỪNG BỊ QUÊN, VÀ HẬU QUẢ LÀ MẤT KHÁCH.

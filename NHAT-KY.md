@@ -11,6 +11,54 @@ Kho anh em: `D:\Dự án cô Giang` (Antigravity OS) — nơi sinh ra bài đăn
 
 ---
 
+## 22/12/2026 — VÒNG 33 · bớt thao tác cho khách, cho người duyệt bài và cho việc đưa trang lên — CHƯA DEPLOY
+
+Chủ trang yêu cầu: "cải tiến tất cả, thêm quy trình tự động hóa, tối giản thao
+tác cho người dùng dễ hiểu". Đo trước rồi mới sửa.
+
+**⚠️ TRANG THẬT ĐANG CHẠY BẢN CŨ (đo 22/12).** Không có header HSTS, `/llms.txt`
+chưa có câu giá, `/du-an` chưa có nhãn vùng cuộn. Tức là các bản từ sau 18/09
+chưa lên. Cần chạy `./trien-khai.sh` trên máy chủ **một lần nữa**; từ lần đó
+trang tự cập nhật.
+
+**Khách:**
+
+- Bảng hàng trên điện thoại dài **199.441 px (236 màn hình)** vì in cả 616 căn.
+  Giờ hiện 20 căn một lượt, lọc được theo khoảng giá, chọn được cách xếp →
+  **14.954 px**. Mỗi căn có "Hỏi căn này", biểu mẫu điền sẵn mã căn.
+- **Biểu mẫu xoá trắng khi khách gõ sai số điện thoại.** React 19 tự xoá form
+  sau mỗi `action`, kể cả khi trả về lỗi. Giờ giữ nguyên chữ và đưa con trỏ về
+  ô sai. ⚠️ Form mới nào dùng `<form action>` + `useActionState` cũng dính.
+- Tiêu đề các trang nói rõ "Vinhomes Global Gate Hạ Long" (việc C4 bên
+  `VIEC-CAN-LAM.md`): trang thiếu tên dự án ở H1 lẫn hai đoạn đầu từ 30/31 còn
+  **1/31** (`/voucher-vinhomes`, cố ý để nguyên).
+
+**Người duyệt bài:** khoá dán một lần, máy nhớ 30 ngày. Cookie chỉ mang chữ ký,
+không mang khoá; đổi `INGEST_TOKEN` là mọi phiên hết hiệu lực. "Gỡ hẳn" hỏi lại
+một lần.
+
+**Vận hành:**
+
+- `tu-cap-nhat.sh`: máy chủ tự kéo `main` mỗi 10 phút. `trien-khai.sh` tự quay
+  về bản trước khi bản mới hỏng, và tự đặt cả hai lịch.
+  **Gộp vào `main` = lên trang thật.**
+- `scripts/kiem-tu-cap-nhat.mjs` chạy thật cả hai script với docker giả: 14/14,
+  gồm cả lúc bản mới hỏng. Docker thật trên máy chủ thì CHƯA thử được từ đây.
+- Neon ngủ dậy chậm hơn một lần thử lại: đo thấy `/api/suc-khoe` trả 503 hai lần
+  liền rồi mới 200. Giờ thử lại tối đa ba lần (1,2 → 2 → 3 giây).
+- GitHub Actions **chưa chạy thành công lần nào**: "account is locked due to a
+  billing issue". Nên không dựa vào nó làm cửa chặn; chạy `npm run kiem` trước
+  khi gộp.
+- Kho GitHub đang **công khai**, trong khi tài liệu bảo phải Private.
+
+**Đo lại:** 24 phép kiểm, 23 đạt; `kiem-ai-search` không chạy được vì máy làm
+việc bị chặn mạng tới tên miền thật. Soát tiếp cận 31 trang × 2 cỡ màn: 0 vi phạm.
+
+**Còn chờ chủ trang:** bảng hàng vẫn là file ngày **09/09/2026**. Cần file Excel
+mới thì mới làm mới giá được.
+
+---
+
 ## 30/09/2026 — VÒNG 32 · soát tiếp cận CẢ 31 TRANG (không phải một trang): 3 bảng không ai dùng bàn phím xem được — CHƯA DEPLOY
 
 Lighthouse cho trang này 100 điểm từ 13/09. Nhưng đó là điểm của MỘT trang, đo

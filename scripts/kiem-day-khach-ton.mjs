@@ -8,7 +8,7 @@
  *   · đích hỏng mà vẫn tiến mốc → khách bị coi là đã gửi trong khi chưa
  *   · hai lượt chạy song song → gửi trùng
  */
-import { execFileSync } from "node:child_process";
+import { buildSync } from "esbuild";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,19 +16,16 @@ import { join } from "node:path";
 // Kho này không có tsx — nạp TS bằng esbuild, cùng cách `kiem-noi-lien-ket.mjs`.
 const tam = mkdtempSync(join(tmpdir(), "day-khach-"));
 const raBundle = join(tam, "ra.mjs");
-execFileSync(
-  "node",
-  [
-    "node_modules/esbuild/bin/esbuild",
-    "src/lib/lead/day-khach-ton.ts",
-    "--bundle",
-    "--format=esm",
-    "--platform=node",
-    `--outfile=${raBundle}`,
-    "--log-level=error",
-  ],
-  { stdio: "inherit" },
-);
+// Gọi esbuild qua API, KHÔNG chạy `node node_modules/esbuild/bin/esbuild`: trên
+// Linux và macOS tệp đó là chương trình nhị phân, đưa cho `node` là lỗi cú pháp.
+buildSync({
+  entryPoints: ["src/lib/lead/day-khach-ton.ts"],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: raBundle,
+  logLevel: "error",
+});
 const { dayKhachTon } = await import(`file://${raBundle.replace(/\\/g, "/")}`);
 
 let hong = 0;

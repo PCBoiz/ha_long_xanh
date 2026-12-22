@@ -227,14 +227,11 @@ xanh** ở thanh địa chỉ.
 
 ## Bước 8b — Bật canh gác tự động
 
-Chạy **một lần**:
+**Không phải làm gì.** Từ 22/12/2026, `./trien-khai.sh` tự đặt lịch này. Kiểm
+bằng `crontab -l`: phải thấy một dòng `canh-trang.sh` và một dòng
+`tu-cap-nhat.sh`.
 
-```bash
-chmod +x canh-trang.sh
-(crontab -l 2>/dev/null; echo "*/5 * * * * /opt/halongxanh/canh-trang.sh") | crontab -
-```
-
-Từ đó cứ 5 phút máy chủ tự làm ba việc:
+Cứ 5 phút máy chủ tự làm ba việc:
 
 | Việc | Vì sao cần |
 |---|---|
@@ -251,6 +248,24 @@ Xem nhật ký canh gác:
 ```bash
 tail -30 /opt/halongxanh/.canh-trang.log
 ```
+
+### Tự cập nhật bản mới
+
+Cứ 10 phút máy chủ hỏi GitHub một lần. Nhánh `main` có bản mới thì nó tự chạy
+`trien-khai.sh`. **Gộp vào `main` nghĩa là lên trang thật sau vài phút.**
+
+| Chuyện xảy ra | Máy chủ làm gì |
+|---|---|
+| Bản mới dựng không được | Trang vẫn chạy bản cũ, khách không thấy gì |
+| Bản mới lên mà không trả lời, hoặc không mở được từ ngoài | Tự quay về bản đang chạy trước đó |
+| Một bản hỏng ba lần | Thôi không thử nữa, đợi bản sửa |
+
+Đang chạy bản nào: mở `https://halongxanh360.vn/api/suc-khoe`, dòng `phienBan`
+là bảy ký tự đầu của mã commit trên GitHub.
+
+Đã làm gì: `tail -50 /opt/halongxanh/.tu-cap-nhat.log`
+
+Tắt: đặt `TU_CAP_NHAT=0` trong `.env` rồi chạy `./trien-khai.sh`.
 
 ---
 
@@ -315,7 +330,7 @@ Khi cần, đây là bốn lệnh duy nhất:
 
 | Việc | Lệnh |
 |---|---|
-| Cập nhật trang lên bản mới | `cd /opt/halongxanh && ./trien-khai.sh` |
+| Cập nhật trang ngay, không đợi 10 phút | `cd /opt/halongxanh && ./trien-khai.sh` |
 | Xem trang có đang chạy không | `docker compose ps` |
 | Xem trang báo lỗi gì | `docker compose logs --tail=80 web` |
 | Khởi động lại | `docker compose restart` |

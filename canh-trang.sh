@@ -2,9 +2,7 @@
 #
 # Canh trang và sao lưu cấu hình. Chạy tự động mỗi 5 phút qua cron.
 #
-# Cài đặt (chạy MỘT LẦN trên máy chủ):
-#   chmod +x canh-trang.sh
-#   (crontab -l 2>/dev/null; echo "*/5 * * * * /opt/halongxanh/canh-trang.sh") | crontab -
+# Cài đặt: không phải làm gì. `trien-khai.sh` tự đặt lịch sau mỗi lần thành công.
 #
 # VÌ SAO CẦN: `restart: unless-stopped` của Docker dựng lại hộp chứa khi nó
 # CHẾT. Nhưng có kiểu hỏng tệ hơn — tiến trình còn sống mà không trả lời ai
@@ -17,6 +15,11 @@ set -uo pipefail   # KHÔNG dùng -e: script canh gác mà tự thoát giữa ch
 THU_MUC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$THU_MUC"
 NHAT_KY="$THU_MUC/.canh-trang.log"
+
+# Đang triển khai thì đứng ngoài: trang tắt vài giây lúc đổi bản là bình thường,
+# và khởi động lại hộp chứa đúng lúc đó sẽ làm hỏng lần triển khai.
+exec 9>"$THU_MUC/.khoa-trien-khai"
+flock -n 9 || exit 0
 
 ghi() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$NHAT_KY"

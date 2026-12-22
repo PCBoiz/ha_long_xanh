@@ -10,6 +10,7 @@
  * mức bài đọc như trang quảng cáo.
  */
 import { execFileSync } from "node:child_process";
+import { buildSync } from "esbuild";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,19 +18,16 @@ import { join } from "node:path";
 // Kho này không có tsx — dùng esbuild để nạp TS, cùng cách `kiem-du-lieu-bai-viet.mjs` làm.
 const thuMuc = mkdtempSync(join(tmpdir(), "noi-lk-"));
 const raBundle = join(thuMuc, "ra.mjs");
-execFileSync(
-  "node",
-  [
-    "node_modules/esbuild/bin/esbuild",
-    "src/lib/noi-lien-ket.ts",
-    "--bundle",
-    "--format=esm",
-    "--platform=node",
-    `--outfile=${raBundle}`,
-    "--log-level=error",
-  ],
-  { stdio: "inherit" },
-);
+// Gọi esbuild qua API, KHÔNG chạy `node node_modules/esbuild/bin/esbuild`: trên
+// Linux và macOS tệp đó là chương trình nhị phân, đưa cho `node` là lỗi cú pháp.
+buildSync({
+  entryPoints: ["src/lib/noi-lien-ket.ts"],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: raBundle,
+  logLevel: "error",
+});
 const { noiLienKet } = await import(`file://${raBundle}`);
 
 let hong = 0;

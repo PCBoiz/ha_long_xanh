@@ -15,7 +15,7 @@ export default function TrangTaiLieu() {
     <section className="px-6 pb-nhip pt-44 md:px-10">
       <div className="mx-auto max-w-[92rem]">
         <h1 className="max-w-3xl font-display text-h1 font-normal">
-          <SplitReveal text="Hồ sơ dự án *đầy đủ*" />
+          <SplitReveal text="Tài liệu Vinhomes Global Gate Hạ Long *để xem trực tiếp*" />
         </h1>
         <ClipReveal delay={120}>
           <p className="mt-8 max-w-xl text-lead text-paper-dim">

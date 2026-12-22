@@ -319,6 +319,10 @@ bốn thứ** trước khi báo xong:
   có ý nghĩa với khách, và bản trước không có nó
 - `robots.txt` có khớp với `.env` không
 
+Chạy xong nó đặt luôn lịch **tự cập nhật**: từ đó bản mới trên nhánh `main` tự
+lên trang trong khoảng 10 phút, hỏng thì tự quay về bản cũ. Chi tiết và cách tắt
+ở `TRIEN-KHAI.md`, Bước 8b.
+
 Lần đầu mất 5–10 phút vì phải tải và dựng. Caddy tự xin chứng chỉ Let's Encrypt
 — việc đó cần **cổng 80 mở** và **DNS đã trỏ đúng**.
 
@@ -354,7 +358,7 @@ Vercel → dự án `antigravity-seo-automation` → **Settings → Environment 
 
 1. Antigravity → chạy module đẩy bài → phải báo **đã vào hàng chờ**
 2. Mở `https://halongxanh360.vn/duyet-bai` → dán `INGEST_TOKEN` → **bài phải
-   hiện ra**
+   hiện ra**. Khoá chỉ dán một lần, máy đó nhớ 30 ngày
 3. Bấm duyệt
 4. Mở `https://halongxanh360.vn/tin-tuc` → **giờ mới thấy bài**
 

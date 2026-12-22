@@ -1096,7 +1096,7 @@ export const dinhViGiaThucTra = {
  */
 export const dinhViThuongMai = {
   chinh: "Mua để sống. Chọn để giữ giá trị.",
-  phu: "Cùng một khoản tiền, căn bạn chọn quyết định cả chất lượng sống lẫn khả năng sang tay về sau. Hai việc đó không mâu thuẫn — nhưng phải chọn đúng ngay từ đầu, vì đổi căn sau khi ký thì không còn là lựa chọn nữa.",
+  phu: "Tại Vinhomes Global Gate Hạ Long, cùng một khoản tiền, căn bạn chọn quyết định cả chất lượng sống lẫn khả năng sang tay về sau. Hai việc đó không mâu thuẫn — nhưng phải chọn đúng ngay từ đầu, vì đổi căn sau khi ký thì không còn là lựa chọn nữa.",
 } as const;
 
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { guiDangKy } from "@/lib/lead/dang-ky-action";
 import { ketQuaBanDau } from "@/lib/lead/dang-ky-kieu";
 import { DIEU_UU_TIEN } from "@/lib/lead/uu-tien";
@@ -31,7 +39,24 @@ import { dongSanPham, lienHe } from "@/data/project";
  * hệ thống. Người ta để lại số cho một CON NGƯỜI, không để lại cho một biểu mẫu.
  * ═══════════════════════════════════════════════════════════════════════════
  */
+/**
+ * Mã căn khách vừa bấm "Hỏi căn này" ở bảng hàng, đọc từ `?can=`.
+ *
+ * Chỉ nhận đúng DẠNG mã căn (chữ, số, gạch nối, chấm). Tham số trên địa chỉ là
+ * thứ ai cũng dán được, mà chữ này nằm sẵn trong ô ghi chú khách sắp gửi — để
+ * lọt câu chữ tuỳ ý là cho người khác soạn hộ tin nhắn của khách.
+ *
+ * `useSyncExternalStore` để trang vẫn DỰNG SẴN được: máy chủ thấy chuỗi rỗng,
+ * trình duyệt mới đọc địa chỉ (cùng cách `TuoiDuLieu`).
+ */
+const khongDangKyGi = () => () => {};
+function docMaCan(): string {
+  const ma = new URLSearchParams(window.location.search).get("can") ?? "";
+  return /^[\p{L}\d.-]{2,30}$/u.test(ma) ? ma : "";
+}
+
 export function DangKyForm() {
+  const maCan = useSyncExternalStore(khongDangKyGi, docMaCan, () => "");
   const [ketQua, guiDi, dangGui] = useActionState(guiDangKy, ketQuaBanDau);
   const idDienThoai = useId();
   const idUuTien = useId();
@@ -82,6 +107,32 @@ export function DangKyForm() {
     if (ketQua.trangThai === "thanhCong") khoiCamOn.current?.focus();
   }, [ketQua.trangThai]);
 
+  /**
+   * Gửi bằng tay thay vì để `<form action>` tự gửi, để KHÔNG MẤT CHỮ KHÁCH ĐÃ GÕ.
+   *
+   * React 19 xoá trắng biểu mẫu sau mỗi lần `action` chạy xong, kể cả khi kết
+   * quả là lỗi. Đo ngày 22/12/2026: gõ sai một chữ số điện thoại rồi bấm gửi
+   * là cả năm ô về rỗng, khách phải điền lại từ đầu, và phần lớn sẽ không.
+   *
+   * `action` vẫn giữ trên thẻ `form`: khi JavaScript chưa tải xong thì trình
+   * duyệt vẫn gửi được theo đường đó.
+   */
+  const bieuMau = useRef<HTMLFormElement>(null);
+  function guiGiuChu(suKien: FormEvent<HTMLFormElement>) {
+    suKien.preventDefault();
+    const duLieu = new FormData(suKien.currentTarget);
+    startTransition(() => guiDi(duLieu));
+  }
+
+  // Có lỗi thì đưa con trỏ về đúng ô cần sửa. Trên điện thoại, ô số điện thoại
+  // nằm trên nút gửi gần một màn hình, dòng báo lỗi ở đó khách không nhìn thấy.
+  useEffect(() => {
+    if (ketQua.trangThai !== "loi") return;
+    bieuMau.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [ketQua]);
+
   if (ketQua.trangThai === "thanhCong") {
     return (
       <div
@@ -112,7 +163,13 @@ export function DangKyForm() {
   }
 
   return (
-    <form action={guiDi} className="flex flex-col gap-7" noValidate>
+    <form
+      ref={bieuMau}
+      action={guiDi}
+      onSubmit={guiGiuChu}
+      className="flex flex-col gap-7"
+      noValidate
+    >
       {/* Ô bắt buộc thứ nhất. Đặt trước mọi ô khác. */}
       <O
         id={idDienThoai}
@@ -205,8 +262,11 @@ export function DangKyForm() {
           <span className="normal-case tracking-normal">(tuỳ chọn)</span>
         </label>
         <textarea
+          // `key` đổi thì ô được dựng lại với chữ điền sẵn; khách vẫn sửa tự do.
+          key={maCan}
           id={idGhiChu}
           name="ghiChu"
+          defaultValue={maCan ? `Tôi muốn hỏi về căn ${maCan}.` : ""}
           rows={3}
           maxLength={1000}
           placeholder="Ví dụ: đang xem một căn liền kề, đã có báo giá hoặc đã được tư vấn ở nơi khác."

@@ -62,7 +62,6 @@ export default async function AnhChiaSe() {
           position: "relative",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={nen}
           alt=""

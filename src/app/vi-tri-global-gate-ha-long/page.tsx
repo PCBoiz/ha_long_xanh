@@ -24,12 +24,13 @@ export default function TrangViTri() {
       <section className="px-6 pb-16 pt-44 md:px-10">
         <div className="mx-auto max-w-[92rem]">
           <h1 className="max-w-4xl font-display text-h1 font-normal">
-            <SplitReveal text="Nằm giữa *ba* trung tâm" />
+            <SplitReveal text="Vinhomes Global Gate Hạ Long nằm *ở đâu*" />
           </h1>
           <ClipReveal delay={120}>
             <p className="mt-8 max-w-xl text-lead text-paper-dim">
-              {duAn.viTri} — trên trục cao tốc nối Hà Nội, Hải Phòng và vịnh Hạ
-              Long, cạnh hai cảng hàng không quốc tế.
+              {duAn.ten} nằm ở {duAn.viTri}, giữa ba trung tâm Hà Nội, Hải Phòng
+              và vịnh Hạ Long — trên trục cao tốc nối cả ba, cạnh hai cảng hàng
+              không quốc tế.
             </p>
           </ClipReveal>
         </div>
