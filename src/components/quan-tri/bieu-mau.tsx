@@ -5,6 +5,7 @@ import {
   useActionState,
   useId,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -129,24 +130,77 @@ const O_TEN = {
   maxLength: 60,
 } as const;
 
-export function LapChuTrang({ canKhoa }: { canKhoa: boolean }) {
-  const { ketQua, khiGui, dangGui } = useGui(lapChuTrang);
+const TIEN_TO_MA = "#ma=";
+
+function theoDoiMa(goi: () => void) {
+  window.addEventListener("hashchange", goi);
+  return () => window.removeEventListener("hashchange", goi);
+}
+
+const docMa = () =>
+  window.location.hash.startsWith(TIEN_TO_MA) ? window.location.hash.slice(TIEN_TO_MA.length) : "";
+
+/** Có mã của link dùng một lần thì lập tài khoản, không thì đăng nhập. */
+export function CuaVao({ chuaCo }: { chuaCo: boolean }) {
+  const ma = useSyncExternalStore(theoDoiMa, docMa, () => "");
+  if (ma) return <LapChuTrang ma={ma} chuaCo={chuaCo} />;
+  if (chuaCo) {
+    return (
+      <p className="text-body leading-relaxed text-paper-dim">
+        Trang chưa có tài khoản nào. Mở link lập tài khoản mà người làm web đã gửi
+        cho bạn.
+      </p>
+    );
+  }
+  return (
+    <>
+      <DangNhap />
+      <details className="mt-10 border-t border-ink-line pt-4">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-small text-paper-dim">
+          Quên mật khẩu?
+        </summary>
+        <p className="mt-2 text-small leading-relaxed text-paper-dim">
+          Nhờ chủ trang bấm “Đặt lại mật khẩu”. Nếu bạn là chủ trang, nhờ người làm
+          web gửi link lập tài khoản mới.
+        </p>
+      </details>
+    </>
+  );
+}
+
+// Lập xong thì bỏ mã khỏi địa chỉ, để lần đăng xuất sau hiện ô đăng nhập.
+const lapRoiBoMa: HanhDong = async (truoc, duLieu) => {
+  const ketQua = await lapChuTrang(truoc, duLieu);
+  if (ketQua.trangThai === "xong") {
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+  return ketQua;
+};
+
+function LapChuTrang({ ma, chuaCo }: { ma: string; chuaCo: boolean }) {
+  const { ketQua, khiGui, dangGui } = useGui(lapRoiBoMa);
   return (
     <form onSubmit={khiGui} className="flex flex-col gap-5">
-      {canKhoa ? (
-        <O
-          nhan="Khoá duyệt bài"
-          name="khoa"
-          type="password"
-          autoComplete="off"
-          required
-          goiY="Khoá bạn vẫn dùng để mở trang duyệt bài."
-        />
-      ) : null}
+      <p className="text-body leading-relaxed text-paper-dim">
+        Đặt tên đăng nhập và mật khẩu cho chủ trang. Link này chỉ dùng được một lần.
+        {chuaCo ? null : " Nhập tên đã có thì mật khẩu của tên đó được đổi."}
+      </p>
+      <input type="hidden" name="ma" value={ma} />
       <O {...O_TEN} autoComplete="username" goiY="Viết liền, không dấu. Dùng email cũng được." />
       <OMatKhauMoi nhan="Mật khẩu" />
       <ThongBao ketQua={ketQua} />
       <NutGui dangGui={dangGui}>Lập tài khoản</NutGui>
+      {chuaCo ? null : (
+        <button
+          type="button"
+          onClick={() => {
+            window.location.hash = "";
+          }}
+          className={`${LOP_NUT_CHU} self-start text-jade`}
+        >
+          Tôi đã có tài khoản
+        </button>
+      )}
     </form>
   );
 }

@@ -11,6 +11,20 @@ Kho anh em: `D:\Dự án cô Giang` (Antigravity OS) — nơi sinh ra bài đăn
 
 ---
 
+## 28/12/2026 — VÒNG 37 · bỏ khoá duyệt bài, chỉ còn đăng nhập bằng tài khoản
+
+Người dùng không phải giữ khoá nào nữa. `/duyet-bai` chỉ mở cho chủ trang đang
+đăng nhập ở `/quan-tri`; chưa đăng nhập thì chuyển sang đó.
+
+- **Tài khoản đầu tiên lập bằng link dùng một lần** (`/quan-tri#ma=…`). Kho mã chỉ
+  giữ bản băm và hạn dùng, ở `src/lib/quan-tri/link-mot-lan.ts`.
+- **Mất hết đường vào** (chủ trang quên mật khẩu mà không còn chủ trang nào khác,
+  hay mất ổ `.data/`): thêm một link mới theo hướng dẫn trong tệp đó rồi đưa lên.
+- ⚠️ `INGEST_TOKEN` **vẫn phải có trong `.env`**: Antigravity dùng nó để gửi bài
+  sang. Nó không còn mở được màn nào cho người.
+
+---
+
 ## 28/12/2026 — VÒNG 36 · trang quản trị `/quan-tri` để bàn giao cho khách
 
 Trước vòng này trang chỉ có `/duyet-bai` mở bằng một khoá chung, không có tài
@@ -20,11 +34,8 @@ Google Ads và xem số lượt; không thấy số điện thoại khách).
 
 - **Không cần đụng máy chủ.** Tài khoản, mã quảng cáo, bản sao khách và số đếm nằm
   trong `.data/` (ổ đĩa Docker), không thêm bảng Neon, không thêm biến `.env`.
-  ⚠️ Mất ổ đĩa đó là mất tài khoản: lập lại bằng khoá duyệt bài. Khách vẫn còn
-  trong Google Sheets.
-- **Lập tài khoản đầu tiên:** mở `/duyet-bai` (máy còn phiên thì khỏi dán khoá)
-  hoặc `/quan-tri` kèm khoá. Khoá này cũng là đường lấy lại khi chủ trang quên
-  mật khẩu, nên ai giữ `INGEST_TOKEN` là vào được trang quản trị.
+  ⚠️ Mất ổ đĩa đó là mất tài khoản (cách lập lại: vòng 37). Khách vẫn còn trong
+  Google Sheets.
 - **Tag Manager chỉ chủ trang đổi được**, vì nó chạy được mã bất kỳ trên trang.
 - Mã quảng cáo lấy lúc chạy qua `/api/ma-do-luong`, không dựng sẵn: lúc dựng ảnh
   Docker thì `.data/` chưa có mặt.

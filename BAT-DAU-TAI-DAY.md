@@ -357,8 +357,8 @@ Vercel → dự án `antigravity-seo-automation` → **Settings → Environment 
 ## 6.2 Chạy thử đường ống, đủ bốn chặng
 
 1. Antigravity → chạy module đẩy bài → phải báo **đã vào hàng chờ**
-2. Mở `https://halongxanh360.vn/duyet-bai` → dán `INGEST_TOKEN` → **bài phải
-   hiện ra**. Khoá chỉ dán một lần, máy đó nhớ 30 ngày
+2. Mở `https://halongxanh360.vn/duyet-bai` → đăng nhập bằng tài khoản chủ
+   trang → **bài phải hiện ra**. Máy đó nhớ đăng nhập 30 ngày
 3. Bấm duyệt
 4. Mở `https://halongxanh360.vn/tin-tuc` → **giờ mới thấy bài**
 

@@ -4,9 +4,8 @@ import type { ReactNode } from "react";
 import { Khung } from "@/components/ui/khung";
 import {
   BieuMauMaQuangCao,
-  DangNhap,
+  CuaVao,
   DoiMatKhau,
-  LapChuTrang,
   MotTaiKhoan,
   TaoTaiKhoan,
   XoaKhach,
@@ -38,23 +37,7 @@ export default async function TrangQuanTri() {
     return (
       <VoTrang tieuDe={chuaCo ? "Lập tài khoản chủ trang" : "Đăng nhập quản trị"}>
         <div className="mt-10 max-w-xl">
-          {chuaCo ? (
-            <LapChuTrang canKhoa />
-          ) : (
-            <>
-              <DangNhap />
-              <details className="mt-10 border-t border-ink-line pt-4">
-                <summary className="inline-flex min-h-11 cursor-pointer items-center text-small text-paper-dim">
-                  Quên mật khẩu?
-                </summary>
-                <p className="mb-6 mt-2 text-small leading-relaxed text-paper-dim">
-                  Nhờ chủ trang bấm “Đặt lại mật khẩu”. Nếu bạn là chủ trang, nhập
-                  khoá duyệt bài, tên đăng nhập cũ và mật khẩu mới:
-                </p>
-                <LapChuTrang canKhoa />
-              </details>
-            </>
-          )}
+          <CuaVao chuaCo={chuaCo} />
         </div>
       </VoTrang>
     );

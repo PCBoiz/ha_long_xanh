@@ -1,8 +1,10 @@
 // Trang quản trị: mật khẩu, phiên, mã quảng cáo và kho tệp.
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { demThem, docDem, docKhach, docKho, suaKho, themKhach, xoaKhach } from "../src/lib/quan-tri/kho";
+import { LINK_MOT_LAN, bamLinkHopLe } from "../src/lib/quan-tri/link-mot-lan";
 import { nhatMa } from "../src/lib/quan-tri/ma-quang-cao";
 import { bamMatKhau, matKhauKhop, sinhMatKhau } from "../src/lib/quan-tri/mat-khau";
 import { SO_GIAY_PHIEN_QUAN_TRI, docPhienQuanTri, taoPhienQuanTri } from "../src/lib/quan-tri/phien";
@@ -30,6 +32,12 @@ async function main() {
   kiem("quá hạn thì hết", docPhienQuanTri("bi-mat", p, luc + SO_GIAY_PHIEN_QUAN_TRI * 1000) === null);
   kiem("đổi id hay phiên bản thì chữ ký không khớp", docPhienQuanTri("bi-mat", p.replace("id-1", "id-2"), luc) === null && docPhienQuanTri("bi-mat", p.replace(".3.", ".4."), luc) === null);
   kiem("khoá ký khác hoặc trống thì từ chối", docPhienQuanTri("khac", p, luc) === null && docPhienQuanTri("", taoPhienQuanTri("", "id-1", 3, luc), luc) === null);
+
+  const bamMa = createHash("sha256").update("ma-thu").digest("hex");
+  const link = [{ bam: bamMa, hetHan: "2026-12-29T00:00:00Z" }];
+  kiem("link đúng mã, còn hạn thì nhận", bamLinkHopLe("ma-thu", luc, link) === bamMa);
+  kiem("link sai mã, trống hoặc quá hạn thì từ chối", [bamLinkHopLe("ma-khac", luc, link), bamLinkHopLe("", luc, link), bamLinkHopLe(bamMa, luc, link), bamLinkHopLe("ma-thu", luc + 86_400_000, link)].every((k) => k === null));
+  kiem("mọi link trong kho mã là SHA-256 và có hạn đọc được", LINK_MOT_LAN.every((l) => /^[0-9a-f]{64}$/.test(l.bam) && Number.isFinite(Date.parse(l.hetHan))));
 
   kiem("nhặt Pixel từ mã số và từ đoạn mã mẫu", nhatMa("metaPixel", " 1234567890123456 ") === "1234567890123456" && nhatMa("metaPixel", "<script>fbq('init', '1234567890123456'); fbq('track','PageView')</script>") === "1234567890123456");
   kiem("Google Ads ưu tiên bản có nhãn", nhatMa("googleAds", "gtag('config','AW-123456789'); send_to: 'AW-123456789/AbC-D_efG'") === "AW-123456789/AbC-D_efG" && nhatMa("googleAds", "AW-123456789") === "AW-123456789");

@@ -7,125 +7,24 @@ import { xoaBoNhoDemBai } from "@/lib/tin-tuc";
 import { DUONG_DAN } from "@/lib/duong-dan";
 import type { KetQuaDuyet, KetQuaHangCho } from "@/lib/duyet-bai-kieu";
 import { baoIndexNow } from "@/lib/indexnow";
+import { laChuTrang } from "@/lib/quan-tri/quyen";
 
 /**
  * Duyệt hoặc gỡ một bài do Antigravity đẩy sang.
  *
  * ═══════════════════════════════════════════════════════════════════════════
- * BẢO VỆ BẰNG CHÍNH `INGEST_TOKEN`, KHÔNG DỰNG THÊM HỆ ĐĂNG NHẬP
+ * CHỈ CHỦ TRANG ĐĂNG NHẬP Ở `/quan-tri` MỚI GỌI ĐƯỢC (từ 28/12/2026).
  *
- * Trang duyệt có đúng một người dùng: chủ trang. Dựng một hệ tài khoản đầy đủ
- * cho một người là thêm bảng người dùng, thêm luồng quên mật khẩu, thêm phiên
- * đăng nhập — mỗi thứ là một chỗ để hỏng và một chỗ để lộ.
- *
- * Cùng một token đã dùng cho cổng nhận bài là đủ và đúng phạm vi: ai có nó thì
- * vốn đã đăng được bài rồi, nên cho họ duyệt bài không mở thêm quyền gì mới.
- *
- * ⚠️ So sánh token phải theo THỜI GIAN HẰNG SỐ. So bằng `===` để lộ độ dài
- * phần khớp qua thời gian chạy, đủ để dò dần ra token.
+ * Trước đó màn này mở bằng `INGEST_TOKEN`, tức là người duyệt phải giữ một khoá
+ * 64 ký tự của máy. Giờ khoá đó chỉ còn để Antigravity gửi bài tới
+ * `/api/ingest`, không người nào phải nhập nó nữa.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { timingSafeEqual } from "node:crypto";
-import { cookies, headers } from "next/headers";
-import { demMotLuotTuHeader } from "@/lib/gioi-han-tan-suat";
-import { TEN_COOKIE_QUAN_TRI } from "@/lib/quan-tri/phien";
-import { laChuTrang } from "@/lib/quan-tri/quyen";
-import {
-  SO_GIAY_PHIEN,
-  TEN_COOKIE_DUYET,
-  phienHopLe,
-  taoPhien,
-} from "@/lib/phien-duyet";
-
-function tokenKhop(nhanDuoc: string, mongDoi: string): boolean {
-  const a = Buffer.from(nhanDuoc, "utf8");
-  const b = Buffer.from(mongDoi, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
+const CHUA_VAO = "Phiên đã hết. Tải lại trang rồi đăng nhập.";
 
 /**
- * Đếm một lượt gõ khoá. Gọi TRƯỚC khi so khoá.
- *
- * ═══════════════════════════════════════════════════════════════════════════
- * ⚠️ CHẶN DÒ KHOÁ Ở ĐÂY LÀ BẮT BUỘC, KHÔNG PHẢI THÊM CHO ĐỦ BỘ.
- *
- * `INGEST_TOKEN` mở được HAI cửa: `/api/ingest` để ghi bài, và trang này để
- * đọc hàng chờ và duyệt bài. Cổng nhận bài đã có hạn mức 20 lượt/phút, còn
- * trang này thì chưa có gì — nên kẻ dò chỉ việc bỏ qua cửa có gác mà gõ cửa
- * còn lại, nhanh tuỳ ý. Hạn mức bên kia khi đó chỉ còn là trang trí.
- *
- * ĐẾM TRƯỚC KHI SO KHOÁ, đúng như ở cổng nhận bài: đếm sau thì lượt đoán sai
- * không bao giờ được tính, mà lượt đoán sai mới chính là thứ cần chặn.
- *
- * 10 lượt/phút: chủ trang gõ nhầm khoá vài lần là cùng. Với máy dò thì nó biến
- * việc thử một khoá 64 ký tự thành việc không bao giờ xong.
- *
- * Thông báo trả về CỐ Ý giống hệt thông báo khoá sai. Nói rõ "đang bị chặn" là
- * nói cho kẻ dò biết chính xác nó cần chờ bao lâu rồi thử tiếp.
- * ═══════════════════════════════════════════════════════════════════════════
- */
-const DUONG_DUYET = "/duyet-bai";
-
-async function conLuot(): Promise<boolean> {
-  return !demMotLuotTuHeader("duyet-bai", await headers(), 10, 60).vuot;
-}
-
-/**
- * Người này có được vào không? Hoặc còn phiên (của màn này, hoặc của chủ trang
- * đăng nhập ở `/quan-tri`), hoặc vừa đưa đúng khoá.
- *
- * Đúng khoá thì đặt luôn phiên 30 ngày — xem `lib/phien-duyet.ts`. Phiên còn
- * hiệu lực thì KHÔNG đếm vào hạn mức gõ khoá: hạn mức sinh ra để chặn dò khoá,
- * mà người có phiên không gõ khoá nào. Bản trước đếm cả hai, nên duyệt bài thứ
- * mười một trong một phút sẽ gặp câu "Khoá không đúng" dù khoá đúng.
- */
-async function duocVao(duLieu: FormData, token: string): Promise<boolean> {
-  const khoCookie = await cookies();
-  if (phienHopLe(token, khoCookie.get(TEN_COOKIE_DUYET)?.value)) return true;
-  if (await laChuTrang()) return true;
-
-  // ⚠️ PHẢI `.trim()`. Thiếu nó là một lỗi TÀNG HÌNH và đã tốn thật.
-  //
-  // Khoá dài 64 ký tự nên trong mọi ghi chú, email hay tin nhắn nó đều BỊ NGẮT
-  // XUỐNG DÒNG. Người dùng quét chuột chọn cả hai dòng rồi dán — chuỗi dán vào
-  // mang theo một ký tự xuống dòng ở giữa hoặc ở cuối.
-  //
-  // Ô nhập là `type="password"` nên màn hình chỉ hiện một hàng chấm: không có
-  // cách nào NHÌN ra thừa ký tự. Trang báo đúng ba chữ "Khoá không đúng", và
-  // người dùng đi kiểm biến môi trường trên máy chủ — tức là đi tìm một lỗi
-  // không tồn tại.
-  //
-  // Khoảng trắng ở hai đầu KHÔNG BAO GIỜ là một phần của khoá, nên cắt đi
-  // không nới lỏng bảo mật chút nào. So sánh vẫn theo thời gian hằng số.
-  const khoa = String(duLieu.get("khoa") ?? "").trim();
-  if (!(await conLuot()) || !khoa || !tokenKhop(khoa, token)) return false;
-
-  khoCookie.set(TEN_COOKIE_DUYET, taoPhien(token), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    // `lax` chứ không `strict`: chủ trang hay mở màn này từ liên kết trong Zalo
-    // hoặc Antigravity, và `strict` không gửi cookie ở lượt mở đó — tức là lại
-    // bắt nhập khoá. `lax` vẫn chặn trang khác tự gửi biểu mẫu thay mình.
-    sameSite: "lax",
-    path: DUONG_DUYET,
-    maxAge: SO_GIAY_PHIEN,
-  });
-  return true;
-}
-
-/** Bấm "Thoát" — dùng khi vừa duyệt bài trên máy của người khác. */
-export async function thoatDuyetBai(): Promise<void> {
-  const kho = await cookies();
-  kho.delete({ name: TEN_COOKIE_DUYET, path: DUONG_DUYET });
-  // Vào bằng tài khoản thì phải thoát cả tài khoản, nếu không bấm "Thoát" xong
-  // vẫn còn trong.
-  kho.delete(TEN_COOKIE_QUAN_TRI);
-}
-
-/**
- * Lấy hàng chờ — CHỈ khi còn phiên hoặc đưa đúng khoá.
+ * Lấy hàng chờ — CHỈ khi chủ trang đang đăng nhập.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * ⚠️ HÀM NÀY SINH RA ĐỂ VÁ MỘT LỖ HỔNG THẬT, ĐỪNG GỠ BỎ.
@@ -138,22 +37,12 @@ export async function thoatDuyetBai(): Promise<void> {
  * "chiết khấu 15% bí mật" hiện ra đầy đủ. Đúng loại nội dung mà hàng rào duyệt
  * sinh ra để chặn, lại rò ra qua chính trang dựng nên để chặn nó.
  *
- * Trang giờ dựng ra một vỏ rỗng. Hàng chờ chỉ về sau khi máy chủ nhận đúng
- * khoá — nên HTML đầu tiên không mang theo một chữ nào của bài chưa duyệt.
+ * Trang giờ dựng ra một vỏ rỗng, và hàm này tự kiểm quyền lần nữa.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-export async function layHangCho(
-  _truoc: KetQuaHangCho,
-  duLieu: FormData,
-): Promise<KetQuaHangCho> {
-  const token = process.env.INGEST_TOKEN;
-  if (!token) {
-    return { trangThai: "loi", thongBao: "Máy chủ chưa cấu hình INGEST_TOKEN." };
-  }
-  if (!(await duocVao(duLieu, token))) {
-    return { trangThai: "loi", thongBao: "Khoá không đúng." };
-  }
+export async function layHangCho(): Promise<KetQuaHangCho> {
+  if (!(await laChuTrang())) return { trangThai: "loi", thongBao: CHUA_VAO };
 
   const { docBaiChoDuyetThat } = await import("@/lib/tin-tuc");
   const { ngayVN } = await import("@/lib/thoi-gian");
@@ -167,7 +56,7 @@ export async function layHangCho(
       trangThai: "loi",
       thongBao:
         `Không đọc được hàng chờ từ cơ sở dữ liệu — ${doc.lyDo} ` +
-        "Bấm “Mở hàng chờ” lại sau vài giây (Neon có thể vừa thức dậy). Bài đã nhận KHÔNG mất.",
+        "Bấm “Tải lại” sau vài giây (Neon có thể vừa thức dậy). Bài đã nhận KHÔNG mất.",
     };
   }
   const cho = doc.bai;
@@ -186,7 +75,6 @@ export async function layHangCho(
     })),
   };
 }
-
 
 /**
  * Dựng lại mọi trang có thể chứa bài vừa duyệt hoặc vừa gỡ.
@@ -281,14 +169,7 @@ export async function duyetBai(
   _truoc: KetQuaDuyet,
   duLieu: FormData,
 ): Promise<KetQuaDuyet> {
-  const token = process.env.INGEST_TOKEN;
-  if (!token) {
-    return { trangThai: "loi", thongBao: "Máy chủ chưa cấu hình INGEST_TOKEN." };
-  }
-
-  if (!(await duocVao(duLieu, token))) {
-    return { trangThai: "loi", thongBao: "Khoá không đúng." };
-  }
+  if (!(await laChuTrang())) return { trangThai: "loi", thongBao: CHUA_VAO };
 
   const slug = String(duLieu.get("slug") ?? "").trim();
   const viec = String(duLieu.get("viec") ?? "");
