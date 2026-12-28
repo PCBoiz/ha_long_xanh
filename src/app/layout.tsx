@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ViewTransition } from "react";
 import { Be_Vietnam_Pro, Newsreader } from "next/font/google";
 import { benBan, duAn } from "@/data/project";
 import { CHO_LAP_CHI_MUC, DIA_CHI_GOC } from "@/lib/site";
@@ -10,6 +9,9 @@ import { SmoothScroll } from "@/components/ui/smooth-scroll";
 import { LienHeNoi } from "@/components/site/lien-he-noi";
 import { TheoDoiBam } from "@/components/site/theo-doi-bam";
 import { DoLuongGoogle } from "@/components/site/do-luong-google";
+import { MaQuangCaoTrenTrang } from "@/components/site/ma-quang-cao";
+import { AnOTrangNoiBo } from "@/components/site/an-o-trang-noi-bo";
+import { ChuyenCanhTrang } from "@/components/site/chuyen-canh-trang";
 import "./globals.css";
 
 // Cặp chữ.
@@ -198,21 +200,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             tính `data-do`. Không cookie, không bên thứ ba, không nhận dạng
             người — xem `components/site/theo-doi-bam.tsx`. */}
         <TheoDoiBam />
+        <MaQuangCaoTrenTrang />
         <SiteHeader />
         {/* Chuyển trang không tải lại. Đặt tên "trang" để CSS trong globals.css
             bắt được đúng lớp này — chỉ nội dung chuyển cảnh, thanh điều hướng
             và chân trang đứng yên. Trình duyệt chưa hỗ trợ thì chuyển ngay như
             cũ, không có gì hỏng. */}
-        <ViewTransition name="trang">
+        <ChuyenCanhTrang>
           {/* `tabIndex={-1}` để liên kết bỏ qua thật sự dời được tiêu điểm vào
               đây. Không có nó, trình duyệt cuộn tới nơi nhưng tiêu điểm vẫn kẹt
               ở thanh điều hướng, và lần Tab kế tiếp lại quay về đầu trang. */}
           <main id="noi-dung-chinh" tabIndex={-1} className="flex-1">
             {children}
           </main>
-        </ViewTransition>
-        <SiteFooter />
-        <LienHeNoi />
+        </ChuyenCanhTrang>
+        <AnOTrangNoiBo>
+          <SiteFooter />
+          <LienHeNoi />
+        </AnOTrangNoiBo>
       </body>
     </html>
   );
