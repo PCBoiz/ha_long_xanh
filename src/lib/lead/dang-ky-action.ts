@@ -5,6 +5,7 @@ import path from "node:path";
 import { after } from "next/server";
 import { DIEU_UU_TIEN } from "./uu-tien";
 import { dayKhachTon } from "./day-khach-ton";
+import { themKhach } from "@/lib/quan-tri/kho";
 import type { KetQuaDangKy } from "./dang-ky-kieu";
 
 // Tiếp nhận đăng ký tư vấn.
@@ -190,16 +191,24 @@ export async function guiDangKy(
     return { trangThai: "loi", loiTruong };
   }
 
+  const khach = {
+    dienThoai: dienThoai!,
+    uuTien,
+    hoTen,
+    quanTam,
+    ghiChu: ghiChu.slice(0, 1_000),
+    thoiDiem: new Date().toISOString(),
+  };
   let dich: DichDen;
   try {
-    dich = await chuyenTiep({
-      dienThoai: dienThoai!,
-      uuTien,
-      hoTen,
-      quanTam,
-      ghiChu: ghiChu.slice(0, 1_000),
-      thoiDiem: new Date().toISOString(),
-    });
+    dich = await chuyenTiep(khach);
+    // Bản sao cho trang quản trị. Hỏng thì khách vẫn đã tới nơi nhận chính, nên
+    // chỉ ghi log, không báo lỗi với khách.
+    if (dich !== "xemThu") {
+      await themKhach(khach).catch((loi) => {
+        console.error("[dang-ky] Không chép được vào trang quản trị:", loi);
+      });
+    }
   } catch (loi) {
     // Không đưa chi tiết kỹ thuật ra ngoài, nhưng phải ghi log để còn truy được.
     console.error("[dang-ky] Không chuyển tiếp được:", loi);

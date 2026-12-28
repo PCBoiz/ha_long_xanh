@@ -29,6 +29,8 @@ import { baoIndexNow } from "@/lib/indexnow";
 import { timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { demMotLuotTuHeader } from "@/lib/gioi-han-tan-suat";
+import { TEN_COOKIE_QUAN_TRI } from "@/lib/quan-tri/phien";
+import { laChuTrang } from "@/lib/quan-tri/quyen";
 import {
   SO_GIAY_PHIEN,
   TEN_COOKIE_DUYET,
@@ -71,7 +73,8 @@ async function conLuot(): Promise<boolean> {
 }
 
 /**
- * Người này có được vào không? Hoặc còn phiên, hoặc vừa đưa đúng khoá.
+ * Người này có được vào không? Hoặc còn phiên (của màn này, hoặc của chủ trang
+ * đăng nhập ở `/quan-tri`), hoặc vừa đưa đúng khoá.
  *
  * Đúng khoá thì đặt luôn phiên 30 ngày — xem `lib/phien-duyet.ts`. Phiên còn
  * hiệu lực thì KHÔNG đếm vào hạn mức gõ khoá: hạn mức sinh ra để chặn dò khoá,
@@ -81,6 +84,7 @@ async function conLuot(): Promise<boolean> {
 async function duocVao(duLieu: FormData, token: string): Promise<boolean> {
   const khoCookie = await cookies();
   if (phienHopLe(token, khoCookie.get(TEN_COOKIE_DUYET)?.value)) return true;
+  if (await laChuTrang()) return true;
 
   // ⚠️ PHẢI `.trim()`. Thiếu nó là một lỗi TÀNG HÌNH và đã tốn thật.
   //
@@ -113,7 +117,11 @@ async function duocVao(duLieu: FormData, token: string): Promise<boolean> {
 
 /** Bấm "Thoát" — dùng khi vừa duyệt bài trên máy của người khác. */
 export async function thoatDuyetBai(): Promise<void> {
-  (await cookies()).delete({ name: TEN_COOKIE_DUYET, path: DUONG_DUYET });
+  const kho = await cookies();
+  kho.delete({ name: TEN_COOKIE_DUYET, path: DUONG_DUYET });
+  // Vào bằng tài khoản thì phải thoát cả tài khoản, nếu không bấm "Thoát" xong
+  // vẫn còn trong.
+  kho.delete(TEN_COOKIE_QUAN_TRI);
 }
 
 /**

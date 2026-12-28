@@ -55,6 +55,13 @@ export const DUONG_DAN = {
 
 export type TenDuongDan = keyof typeof DUONG_DAN;
 
+/** Hai trang chỉ người quản trị mở: không mã quảng cáo, không thanh Gọi/Zalo. */
+export const DUONG_NOI_BO = { quanTri: "/quan-tri", duyetBai: "/duyet-bai" } as const;
+
+export function laTrangNoiBo(duong: string): boolean {
+  return Object.values(DUONG_NOI_BO).some((d) => duong === d || duong.startsWith(`${d}/`));
+}
+
 /**
  * Địa chỉ cũ → địa chỉ mới, dùng để sinh chuyển hướng 301.
  *

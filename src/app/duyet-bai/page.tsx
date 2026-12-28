@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { Khung } from "@/components/ui/khung";
 import { BangDuyet } from "@/components/site/bang-duyet";
+import { DUONG_NOI_BO } from "@/lib/duong-dan";
 import { TEN_COOKIE_DUYET, phienHopLe } from "@/lib/phien-duyet";
+import { LapChuTrang } from "@/components/quan-tri/bieu-mau";
+import { docKho } from "@/lib/quan-tri/kho";
+import { laChuTrang } from "@/lib/quan-tri/quyen";
 
 /**
  * Màn hình duyệt bài.
@@ -37,10 +42,20 @@ export const metadata: Metadata = {
 };
 
 export default async function TrangDuyetBai() {
-  const daVao = phienHopLe(
+  const vaoBangKhoa = phienHopLe(
     process.env.INGEST_TOKEN,
     (await cookies()).get(TEN_COOKIE_DUYET)?.value,
   );
+  const vaoBangTaiKhoan = await laChuTrang();
+  const daVao = vaoBangKhoa || vaoBangTaiKhoan;
+  // Lập tài khoản đầu tiên ngay ở đây thì khỏi phải đi tìm lại khoá: cookie của
+  // màn này chỉ gửi kèm địa chỉ `/duyet-bai`.
+  const chuaCoTaiKhoan =
+    vaoBangKhoa &&
+    (await docKho().then(
+      (kho) => kho.taiKhoan.length === 0,
+      () => false,
+    ));
 
   return (
     <section className="pb-nhip pt-32 md:pt-40">
@@ -59,6 +74,23 @@ export default async function TrangDuyetBai() {
             từng bài.
           </p>
         </div>
+
+        {chuaCoTaiKhoan ? (
+          <section className="mt-12 max-w-xl border border-jade-deep bg-ink-soft p-6">
+            <h2 className="font-display text-h3 font-normal">Lập tài khoản quản trị</h2>
+            <p className="mb-6 mt-2 text-small leading-relaxed text-paper-dim">
+              Có tài khoản rồi thì đăng nhập bằng tên và mật khẩu, không cần khoá
+              nữa. Bạn cũng tạo được tài khoản cho khách và bên quảng cáo.
+            </p>
+            <LapChuTrang canKhoa={false} />
+          </section>
+        ) : null}
+
+        {vaoBangTaiKhoan ? (
+          <Link href={DUONG_NOI_BO.quanTri} className="link-underline mt-8 inline-flex min-h-11 items-center text-small text-jade">
+            Về trang quản trị
+          </Link>
+        ) : null}
 
         <div className="mt-12">
           <BangDuyet daVao={daVao} />

@@ -11,6 +11,26 @@ Kho anh em: `D:\Dự án cô Giang` (Antigravity OS) — nơi sinh ra bài đăn
 
 ---
 
+## 28/12/2026 — VÒNG 36 · trang quản trị `/quan-tri` để bàn giao cho khách
+
+Trước vòng này trang chỉ có `/duyet-bai` mở bằng một khoá chung, không có tài
+khoản nào để giao cho người khác. Giờ có hai loại: **chủ trang** (khách để lại số,
+mã quảng cáo, duyệt bài, tài khoản) và **bên quảng cáo** (chỉ gắn Meta Pixel,
+Google Ads và xem số lượt; không thấy số điện thoại khách).
+
+- **Không cần đụng máy chủ.** Tài khoản, mã quảng cáo, bản sao khách và số đếm nằm
+  trong `.data/` (ổ đĩa Docker), không thêm bảng Neon, không thêm biến `.env`.
+  ⚠️ Mất ổ đĩa đó là mất tài khoản: lập lại bằng khoá duyệt bài. Khách vẫn còn
+  trong Google Sheets.
+- **Lập tài khoản đầu tiên:** mở `/duyet-bai` (máy còn phiên thì khỏi dán khoá)
+  hoặc `/quan-tri` kèm khoá. Khoá này cũng là đường lấy lại khi chủ trang quên
+  mật khẩu, nên ai giữ `INGEST_TOKEN` là vào được trang quản trị.
+- **Tag Manager chỉ chủ trang đổi được**, vì nó chạy được mã bất kỳ trên trang.
+- Mã quảng cáo lấy lúc chạy qua `/api/ma-do-luong`, không dựng sẵn: lúc dựng ảnh
+  Docker thì `.data/` chưa có mặt.
+
+---
+
 ## 22/12/2026 — VÒNG 35 · "Neon ngủ dậy" thật ra là kết nối bị cắt ở 250ms
 
 Sau vòng 34, HSTS đã có trên trang thật và tự cập nhật chạy đúng lần đầu không

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { layDb, schema } from "@/db";
 import { demMotLuot } from "@/lib/gioi-han-tan-suat";
+import { demThem } from "@/lib/quan-tri/kho";
 
 /**
  * Cổng nhận sự kiện chuyển đổi.
@@ -68,6 +69,9 @@ export async function POST(yeuCau: Request): Promise<Response> {
     // việc bảng ghi lại địa chỉ của trang khác nếu ai đó gửi bừa.
     const duongSach = catNgan(duong, 300);
     if (!duongSach || !duongSach.startsWith("/")) return khong;
+
+    // Đếm cho trang quản trị trước, và không để nó cản việc ghi vào Neon.
+    await demThem(loai).catch((loi) => console.error("[su-kien] không đếm được:", loi));
 
     const db = layDb();
     if (!db) return khong; // chưa cấu hình cơ sở dữ liệu — bỏ qua, không lỗi
