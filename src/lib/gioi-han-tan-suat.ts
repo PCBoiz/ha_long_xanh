@@ -125,9 +125,10 @@ export function demMotLuot(
  * VÌ SAO PHẢI CÓ BẢN NÀY, VÀ NÓ VÁ LỖ GÌ
  *
  * Server action không nhận được đối tượng `Request` như route handler, nên nó
- * KHÔNG gọi được `demMotLuot`. Hệ quả đo được: `/api/ingest` có chặn dò khoá
- * (20 lượt/phút) còn `/duyet-bai` thì không — trong khi CẢ HAI dùng chung đúng
- * một `INGEST_TOKEN`.
+ * KHÔNG gọi được `demMotLuot`. Hệ quả đo được lúc đó: `/api/ingest` có chặn dò
+ * khoá (20 lượt/phút) còn `/duyet-bai` thì không — trong khi CẢ HAI dùng chung
+ * đúng một `INGEST_TOKEN`. (Từ 28/12/2026 `/duyet-bai` không nhận khoá nữa; hàm
+ * này giờ gác ô đăng nhập ở `/quan-tri`.)
  *
  * Tức là khoá có hai cửa, chỉ một cửa có người gác. Kẻ dò chỉ cần bỏ qua cửa
  * có gác và gõ cửa còn lại với tốc độ tuỳ thích. Hạn mức đặt ở cổng nhận bài

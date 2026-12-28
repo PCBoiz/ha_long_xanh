@@ -1,12 +1,12 @@
 "use server";
 
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { demMotLuotTuHeader } from "@/lib/gioi-han-tan-suat";
-import { TEN_COOKIE_DUYET, phienHopLe } from "@/lib/phien-duyet";
 import { suaKho, docKho, xoaKhach, type KhoQuanTri, type TaiKhoan } from "./kho";
 import { DAI_MAT_KHAU_TOI_THIEU, type KetQuaQuanTri, type VaiTro } from "./kieu";
+import { bamLinkHopLe } from "./link-mot-lan";
 import { nhatMa } from "./ma-quang-cao";
 import { bamMatKhau, matKhauKhop, sinhMatKhau } from "./mat-khau";
 import { SO_GIAY_PHIEN_QUAN_TRI, TEN_COOKIE_QUAN_TRI, taoPhienQuanTri } from "./phien";
@@ -95,36 +95,24 @@ function taiKhoanMoi(
 }
 
 /**
- * Lập tài khoản chủ trang bằng khoá duyệt bài (`INGEST_TOKEN`).
+ * Lập tài khoản chủ trang bằng link dùng một lần (`link-mot-lan.ts`).
  *
- * Dùng hai lúc: lần đầu, và khi chủ trang quên mật khẩu. Người đã mở
- * `/duyet-bai` bằng khoá trên máy này thì khỏi dán lại, nhưng CHỈ ở lần đầu:
- * khi đã có tài khoản thì phải đưa chính khoá đó ra.
+ * Tên đã có thì đặt lại mật khẩu cho tên đó: đây cũng là đường cứu khi không
+ * còn chủ trang nào vào được.
  */
 export async function lapChuTrang(_: KetQuaQuanTri, duLieu: FormData): Promise<KetQuaQuanTri> {
   return chay(async () => {
-    const token = process.env.INGEST_TOKEN;
-    if (!token) return loi("Máy chủ chưa cấu hình INGEST_TOKEN.");
-
-    const khoa = chu(duLieu, "khoa");
-    let bangKhoa = false;
-    if (khoa) {
-      // Chung hạn mức với `/duyet-bai`: cùng một khoá thì không được có cửa nào
-      // cho dò thêm lượt.
-      const a = Buffer.from(khoa, "utf8");
-      const b = Buffer.from(token, "utf8");
-      bangKhoa = (await qua("duyet-bai")) && a.length === b.length && timingSafeEqual(a, b);
-      if (!bangKhoa) return loi("Khoá duyệt bài không đúng.");
-    } else if (!phienHopLe(token, (await cookies()).get(TEN_COOKIE_DUYET)?.value)) {
-      return loi("Dán khoá duyệt bài vào ô đầu tiên.");
-    }
+    if (!(await qua("quan-tri"))) return loi("Thử quá nhiều lần. Đợi một phút rồi thử lại.");
+    const link = bamLinkHopLe(chu(duLieu, "ma"));
+    if (!link) return loi("Link lập tài khoản không đúng hoặc đã hết hạn.");
 
     const ten = tenHopLe(chu(duLieu, "tenDangNhap"));
     const bam = await bamMatKhau(matKhauMoi(duLieu));
     const { biMat, tk } = await suaKho((kho) => {
-      if (!bangKhoa && kho.taiKhoan.length > 0) {
-        throw new LoiNhap("Trang đã có tài khoản. Hãy đăng nhập ở /quan-tri.");
+      if (kho.linkDaDung.includes(link)) {
+        throw new LoiNhap("Link này đã được dùng. Hãy đăng nhập bằng tài khoản đã lập.");
       }
+      kho.linkDaDung.push(link);
       let tk = kho.taiKhoan.find((t) => t.tenDangNhap === ten);
       if (tk) {
         tk.matKhauBam = bam;

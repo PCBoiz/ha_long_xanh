@@ -1,57 +1,48 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
-import { duyetBai, layHangCho, thoatDuyetBai } from "@/lib/duyet-bai";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { duyetBai, layHangCho } from "@/lib/duyet-bai";
 import {
   ketQuaDuyetBanDau,
   ketQuaHangChoBanDau,
 } from "@/lib/duyet-bai-kieu";
 import { lamSachHtml } from "@/lib/lam-sach-html";
+import { dangXuat } from "@/lib/quan-tri/hanh-dong";
 
 /**
  * Bảng duyệt bài.
  *
  * ═══════════════════════════════════════════════════════════════════════════
- * HÀNG CHỜ CHỈ VỀ SAU KHI ĐƯA ĐÚNG KHOÁ
+ * HÀNG CHỜ CHỈ VỀ KHI CHỦ TRANG ĐANG ĐĂNG NHẬP
  *
  * Thành phần này KHÔNG nhận danh sách bài qua props nữa. Trước đây trang máy
  * chủ đọc hàng chờ rồi truyền xuống — nghĩa là toàn văn bài chưa duyệt nằm sẵn
  * trong HTML của bất kỳ ai mở địa chỉ đó. Xem ghi chú ở `app/duyet-bai/page.tsx`.
- *
- * KHOÁ NHẬP MỘT LẦN, MÁY NÀY NHỚ 30 NGÀY.
- *
- * Nhớ bằng cookie `httpOnly` mang chữ ký, KHÔNG mang khoá — xem
- * `lib/phien-duyet.ts`. Vẫn KHÔNG cất khoá vào `localStorage`: thứ đó mọi đoạn
- * mã chạy trên cùng tên miền đều đọc được.
- *
- * `type="password"` để khoá không hiện ra khi chủ trang chia sẻ màn hình.
  * ═══════════════════════════════════════════════════════════════════════════
  */
-export function BangDuyet({ daVao }: { daVao: boolean }) {
-  const [khoa, datKhoa] = useState("");
+export function BangDuyet() {
   /** Bài đang hỏi lại "gỡ hẳn thật không". */
   const [hoiGo, datHoiGo] = useState<string | null>(null);
-  const idKhoa = useId();
   const [hangCho, moHangCho, dangMo] = useActionState(
     layHangCho,
     ketQuaHangChoBanDau,
   );
   const [ketQua, guiDi, dangGui] = useActionState(duyetBai, ketQuaDuyetBanDau);
 
-  // Còn phiên thì tự mở hàng chờ, không bắt bấm. `useRef` để chỉ mở một lần —
+  // Tự mở hàng chờ, không bắt bấm. `useRef` để chỉ mở một lần —
   // React chạy effect hai lượt ở chế độ phát triển.
   const daTuMo = useRef(false);
   useEffect(() => {
-    if (!daVao || daTuMo.current) return;
+    if (daTuMo.current) return;
     daTuMo.current = true;
-    startTransition(() => moHangCho(new FormData()));
-  }, [daVao, moHangCho]);
+    startTransition(() => moHangCho());
+  }, [moHangCho]);
 
   // Xử lý xong bài nào thì đọc lại hàng chờ — danh sách tự đúng, kể cả khi có
   // bài mới vừa về trong lúc đang duyệt.
   useEffect(() => {
     if (ketQua.trangThai !== "xong") return;
-    startTransition(() => moHangCho(new FormData()));
+    startTransition(() => moHangCho());
   }, [ketQua, moHangCho]);
 
   const daMo = hangCho.trangThai === "xong";
@@ -72,61 +63,33 @@ export function BangDuyet({ daVao }: { daVao: boolean }) {
             <button
               type="button"
               disabled={dangMo}
-              onClick={() => startTransition(() => moHangCho(new FormData()))}
+              onClick={() => startTransition(() => moHangCho())}
               className="link-underline inline-flex min-h-11 items-center text-small text-jade disabled:opacity-40"
             >
               Tải lại
             </button>
             <button
               type="button"
-              onClick={async () => {
-                await thoatDuyetBai();
-                window.location.reload();
-              }}
+              onClick={() => startTransition(() => dangXuat())}
               className="link-underline inline-flex min-h-11 items-center text-small text-paper-dim"
             >
               Thoát
             </button>
           </div>
         </div>
-      ) : daVao && hangCho.trangThai === "cho" ? (
+      ) : hangCho.trangThai === "loi" ? (
+        <button
+          type="button"
+          disabled={dangMo}
+          onClick={() => startTransition(() => moHangCho())}
+          className="nut nut-chinh disabled:opacity-40"
+        >
+          {dangMo ? "Đang tải…" : "Tải lại"}
+        </button>
+      ) : (
         <p role="status" className="text-body text-paper-dim">
           Đang mở danh sách bài…
         </p>
-      ) : (
-        <form action={moHangCho} className="border border-ink-line bg-ink-soft p-6">
-          <label
-            htmlFor={idKhoa}
-            className="block text-label uppercase text-paper-dim"
-          >
-            Khoá duyệt bài
-          </label>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <input
-              id={idKhoa}
-              name="khoa"
-              type="password"
-              autoComplete="current-password"
-              value={khoa}
-              onChange={(su) => datKhoa(su.target.value)}
-              placeholder="Dán khoá duyệt bài vào đây"
-              className="h-12 w-full max-w-md border border-ink-line bg-ink px-4 text-body text-paper placeholder:text-paper-dim/80 focus-visible:border-jade"
-            />
-            <button
-              type="submit"
-              // Còn phiên mà cơ sở dữ liệu vừa hỏng thì bấm lại được ngay,
-              // không cần dán khoá.
-              disabled={dangMo || (khoa.length === 0 && !daVao)}
-              className="nut nut-chinh disabled:opacity-40"
-            >
-              {dangMo ? "Đang mở…" : "Mở hàng chờ"}
-            </button>
-          </div>
-          <p className="mt-3 max-w-[64ch] text-small leading-relaxed text-paper-dim">
-            Chỉ cần nhập một lần, máy này sẽ nhớ 30 ngày. Dùng máy của người
-            khác thì bấm “Thoát” khi xong.
-          </p>
-        </form>
       )}
 
       {hangCho.thongBao ? (

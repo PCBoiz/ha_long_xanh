@@ -19,8 +19,7 @@ export async function nguoiDangVao(): Promise<TaiKhoan | null> {
 /**
  * Chủ trang đã vào hẳn (không còn nợ bước đổi mật khẩu lần đầu).
  *
- * Dùng ở `/duyet-bai`. Không đọc được tài khoản thì coi như không phải, để màn
- * đó vẫn mở được bằng khoá.
+ * Không đọc được tài khoản thì coi như không phải: hỏng thì đóng, không mở.
  */
 export async function laChuTrang(): Promise<boolean> {
   try {

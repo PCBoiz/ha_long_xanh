@@ -35,6 +35,8 @@ export interface KhoQuanTri {
   biMat: string;
   taiKhoan: TaiKhoan[];
   maQuangCao: MaQuangCao;
+  /** Bản băm của các link lập tài khoản đã dùng (xem `link-mot-lan.ts`). */
+  linkDaDung: string[];
 }
 
 export interface Khach {
@@ -85,6 +87,7 @@ export async function docKho(): Promise<KhoQuanTri> {
     biMat: kho.biMat ?? "",
     taiKhoan: kho.taiKhoan ?? [],
     maQuangCao: { ...MA_QUANG_CAO_TRONG, ...kho.maQuangCao },
+    linkDaDung: kho.linkDaDung ?? [],
   };
 }
 
